@@ -5736,6 +5736,9 @@
       if (s === stepNum) {
         st.classList.add('active');
         st.classList.remove('completed');
+        if (typeof st.scrollIntoView === 'function') {
+          st.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
       } else if (s < stepNum) {
         st.classList.remove('active');
         st.classList.add('completed');
@@ -8806,6 +8809,21 @@
 
         // Prevent background page scrolling when scrolling inside or over modal dialogs
         dialog.addEventListener('wheel', (e) => {
+          const stepper = dialog.querySelector('.setup-stepper');
+          if (stepper && stepper.contains(e.target) && stepper.scrollWidth > stepper.clientWidth) {
+            if (e.deltaX !== 0) {
+              const atLeft = stepper.scrollLeft <= 0 && e.deltaX < 0;
+              const atRight = Math.ceil(stepper.scrollLeft + stepper.clientWidth) >= stepper.scrollWidth && e.deltaX > 0;
+              if (atLeft || atRight) e.preventDefault();
+              return;
+            }
+            if (e.deltaY !== 0) {
+              stepper.scrollLeft += e.deltaY;
+              e.preventDefault();
+              e.stopPropagation();
+              return;
+            }
+          }
           const modalBody = dialog.querySelector('.modal-body');
           if (!modalBody) {
             e.preventDefault();
@@ -8825,7 +8843,10 @@
 
         dialog.addEventListener('touchmove', (e) => {
           const modalBody = dialog.querySelector('.modal-body');
-          if (!modalBody || !modalBody.contains(e.target)) {
+          const stepper = dialog.querySelector('.setup-stepper');
+          const inModalBody = modalBody && modalBody.contains(e.target);
+          const inStepper = stepper && stepper.contains(e.target) && stepper.scrollWidth > stepper.clientWidth;
+          if (!inModalBody && !inStepper) {
             e.preventDefault();
           }
         }, { passive: false });
@@ -9727,6 +9748,21 @@
       const openModal = document.querySelector('dialog.modal[open]');
       if (!openModal) return;
 
+      const targetStepper = e.target.closest ? e.target.closest('.setup-stepper') : null;
+      if (targetStepper && targetStepper.scrollWidth > targetStepper.clientWidth) {
+        if (e.deltaX !== 0) {
+          const atLeft = targetStepper.scrollLeft <= 0 && e.deltaX < 0;
+          const atRight = Math.ceil(targetStepper.scrollLeft + targetStepper.clientWidth) >= targetStepper.scrollWidth && e.deltaX > 0;
+          if (atLeft || atRight) e.preventDefault();
+          return;
+        }
+        if (e.deltaY !== 0) {
+          targetStepper.scrollLeft += e.deltaY;
+          e.preventDefault();
+          return;
+        }
+      }
+
       const targetModalBody = e.target.closest ? e.target.closest('.modal-body') : null;
       if (targetModalBody) {
         const canScroll = targetModalBody.scrollHeight > targetModalBody.clientHeight;
@@ -9755,7 +9791,9 @@
       if (!openModal) return;
 
       const targetModalBody = e.target.closest ? e.target.closest('.modal-body') : null;
-      if (!targetModalBody) {
+      const targetStepper = e.target.closest ? e.target.closest('.setup-stepper') : null;
+      const inScrollableStepper = targetStepper && targetStepper.scrollWidth > targetStepper.clientWidth;
+      if (!targetModalBody && !inScrollableStepper) {
         e.preventDefault();
       }
     }, { passive: false });
