@@ -1,0 +1,4 @@
+# Local development, tests, and audit artifacts
+scratch/
+bunkmate-ui-audit/
+.vscode/

@@ -1,0 +1,2351 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="BunkMate — Smart Attendance & Bunk Planner for college and university students. Calculate safe bunks, plan your next day off, and simulate attendance.">
+  <meta name="theme-color" content="#0b111e" id="meta-theme-color">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BunkMate">
+  <title>BunkMate — Smart Attendance & Bunk Planner</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css?v=20261219">
+  <link rel="icon" type="image/jpeg" href="assets/bunkmate-logo.jpg">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+</head>
+<body>
+  <div class="app-container" id="app-container" data-sidebar-state="expanded">
+    <!-- Desktop & Mobile Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar" aria-label="Main Navigation">
+      <div class="sidebar-header">
+        <a href="#dashboard" class="brand-logo" aria-label="BunkMate Home" data-tooltip="BunkMate">
+          <div class="logo-icon">
+            <img src="assets/bunkmate-logo.jpg" alt="BunkMate Logo" class="brand-logo-img">
+          </div>
+          <div class="brand-text">
+            <span class="brand-title">BunkMate</span>
+            <span class="brand-tag">Attendance Planner</span>
+          </div>
+        </a>
+      </div>
+
+      <nav class="sidebar-nav">
+        <ul class="nav-list">
+          <li class="nav-item">
+            <a href="#dashboard" class="nav-link active" data-nav="dashboard" data-tooltip="Dashboard" aria-label="Dashboard">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+                <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+                <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+              </svg>
+              <span>Dashboard</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a href="#quick-attendance" class="nav-link" data-nav="quick-attendance" data-tooltip="Quick Attendance" aria-label="Quick Attendance">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 11l3 3L22 4"/>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+              </svg>
+              <span>Quick Attendance</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a href="#subjects" class="nav-link" data-nav="subjects" data-tooltip="Subjects" aria-label="Subjects">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+              </svg>
+              <span>Subjects</span>
+              <span class="nav-count" id="sidebar-subject-count">0</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a href="#timetable" class="nav-link" data-nav="timetable" data-tooltip="Timetable" aria-label="Timetable">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                <line x1="3" y1="10" x2="21" y2="10"/>
+                <line x1="9" y1="4" x2="9" y2="22"/>
+                <line x1="15" y1="4" x2="15" y2="22"/>
+              </svg>
+              <span>Timetable</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a href="#calendar" class="nav-link" data-nav="calendar" data-tooltip="Academic Calendar" aria-label="Academic Calendar">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                <line x1="16" y1="2" x2="16" y2="6"/>
+                <line x1="8" y1="2" x2="8" y2="6"/>
+                <line x1="3" y1="10" x2="21" y2="10"/>
+                <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>
+              </svg>
+              <span>Academic Calendar</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a href="#tomorrow" class="nav-link" data-nav="tomorrow" data-tooltip="Tomorrow Planner" aria-label="Tomorrow Planner">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12 6 12 12 16 14"/>
+              </svg>
+              <span>Tomorrow Planner</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a href="#simulator" class="nav-link" data-nav="simulator" data-tooltip="What-If Simulator" aria-label="What-If Simulator">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+              </svg>
+              <span>What-If Simulator</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a href="#settings" class="nav-link" data-nav="settings" data-tooltip="Settings & Data" aria-label="Settings & Data">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+              </svg>
+              <span>Settings & Data</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="quick-status-card" id="sidebar-quick-status">
+          <div class="quick-status-label">Overall Health</div>
+          <div class="quick-status-value" id="sidebar-overall-val">0.0%</div>
+          <div class="quick-status-sub" id="sidebar-overall-sub">0 of 0 classes</div>
+        </div>
+        <div class="sync-indicator" data-tooltip="Saved locally" title="All changes saved in local browser storage">
+          <span class="sync-dot"></span>
+          <span class="sync-text" id="sync-status-text">Saved locally</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Mobile Drawer Backdrop -->
+    <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- Main Content Area -->
+    <div class="main-wrapper">
+      <!-- Top Navigation Header -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="icon-button sidebar-toggle-btn" id="btn-toggle-menu" aria-controls="sidebar" aria-expanded="true" aria-label="Collapse sidebar to icon-only" title="Collapse sidebar to icon-only">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2"/>
+              <line x1="9" y1="3" x2="9" y2="21"/>
+            </svg>
+          </button>
+          <div class="current-page-info">
+            <h1 class="page-title" id="page-title">Dashboard</h1>
+            <span class="page-date" id="header-date">Loading date...</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <!-- Notification Centre -->
+          <div class="notification-center" id="notification-center">
+            <button type="button" class="notification-btn" id="btn-toggle-notifications" aria-label="Notifications" aria-expanded="false" aria-haspopup="true" title="Notifications">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+              </svg>
+              <span class="notification-badge" id="notification-badge" style="display: none;" aria-hidden="true">0</span>
+            </button>
+
+            <!-- Compact Notification Panel Dropdown -->
+            <div class="notification-panel" id="notification-panel" role="region" aria-label="Notifications list" style="display: none;">
+              <div class="notification-header">
+                <div class="notification-title-group">
+                  <h3 class="notification-title">Notifications</h3>
+                </div>
+                <button type="button" class="notif-mark-read-btn" id="btn-mark-all-read" title="Mark all notifications as read">Mark all read</button>
+              </div>
+
+              <div class="notification-tabs" role="tablist" aria-label="Notification categories">
+                <button type="button" class="notif-tab active" data-tab="all" role="tab" aria-selected="true" id="tab-notif-all">All</button>
+                <button type="button" class="notif-tab" data-tab="alerts" role="tab" aria-selected="false" id="tab-notif-alerts">Alerts</button>
+                <button type="button" class="notif-tab" data-tab="upcoming" role="tab" aria-selected="false" id="tab-notif-upcoming">Upcoming</button>
+              </div>
+
+              <div class="notification-list" id="notification-list" role="list">
+                <!-- Dynamically populated or empty state -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Theme Toggle -->
+          <button type="button" class="theme-toggle-btn" id="btn-toggle-theme" aria-label="Toggle dark/light mode" title="Toggle dark/light mode">
+            <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="5"/>
+              <line x1="12" y1="1" x2="12" y2="3"/>
+              <line x1="12" y1="21" x2="12" y2="23"/>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+              <line x1="1" y1="12" x2="3" y2="12"/>
+              <line x1="21" y1="12" x2="23" y2="12"/>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+            </svg>
+            <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Scrollable Views Container -->
+      <main class="content-container">
+        <!-- GLOBAL ATTENDANCE SHORTAGE ALERT (Shown if any subject is below target) -->
+        <div class="global-warning-banner" id="global-warning-banner" style="display: none;" role="alert">
+          <div class="warning-banner-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+              <line x1="12" y1="9" x2="12" y2="13"/>
+              <line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+          </div>
+          <div class="warning-banner-content">
+            <div class="warning-banner-title" id="warning-banner-title">Attendance Shortage Detected!</div>
+          </div>
+          <a href="#subjects" class="btn btn-danger-ghost btn-sm" id="warning-banner-btn">View Affected</a>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- VIEW 1: DASHBOARD -->
+        <!-- ============================================== -->
+        <section class="app-view active" id="view-dashboard" aria-label="Dashboard View">
+          <!-- Dashboard Status & Quote Bar -->
+          <div class="dash-welcome-bar">
+            <div class="dash-welcome-info" id="dash-welcome-info" style="display: none;">
+              <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+                <span class="badge dash-mode-badge" id="dash-mode-indicator-badge" style="display: none;"></span>
+              </div>
+            </div>
+            <div class="dash-quote-pill" id="dash-quote-pill" title="Student Life Quote">
+              <span class="quote-sparkle">⚡</span>
+              <span class="quote-text" id="dash-quote-text">“Attendance is temporary. Memories are forever.”</span>
+            </div>
+          </div>
+
+          <!-- ============================================== -->
+          <!-- DASHBOARD: SETUP MODE CONTAINER               -->
+          <!-- Displayed when appMode === 'SETUP_MODE'        -->
+          <!-- ============================================== -->
+          <div class="dash-mode-container" id="dash-setup-mode-container" style="display: none;">
+            <!-- Setup Intro Banner -->
+            <div class="card setup-intro-card">
+              <div class="setup-intro-body">
+                <div class="setup-intro-text">
+                  <div class="setup-intro-title-row">
+                    <span class="setup-intro-icon">🚀</span>
+                    <h3 class="setup-intro-title">Semester Setup in Progress</h3>
+                  </div>
+                  <p class="setup-intro-desc">
+                    Configure your semester subjects, weekly recurring timetable, and semester dates. Once complete, BunkMate generates your dated semester calendar and activates one-tap Daily Attendance.
+                  </p>
+                </div>
+                <button type="button" class="btn btn-outline" id="btn-setup-mode-launch-wizard">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                  </svg>
+                  <span>Launch Guided Setup Wizard</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Setup Steps Checklist Grid -->
+            <div class="setup-steps-grid">
+              <!-- Step 1: Subjects -->
+              <div class="card setup-step-card" id="card-setup-subjects">
+                <div class="setup-step-card-header">
+                  <div class="setup-step-number">1</div>
+                  <div class="setup-step-title-wrap">
+                    <h4 class="setup-step-title">Add Subjects</h4>
+                    <span class="badge badge-caution" id="setup-step1-badge">Action Required</span>
+                  </div>
+                </div>
+                <p class="setup-step-desc" id="setup-step1-desc">
+                  Add your Theory, Lab, or Theory + Lab subjects with attendance targets and any prior attendance.
+                </p>
+                <div class="setup-step-actions">
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-setup-mode-add-subject">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <span>Add Subject</span>
+                  </button>
+                  <a href="#subjects" class="btn btn-outline btn-sm">Manage All</a>
+                </div>
+              </div>
+
+              <!-- Step 2: Weekly Timetable -->
+              <div class="card setup-step-card" id="card-setup-timetable">
+                <div class="setup-step-card-header">
+                  <div class="setup-step-number">2</div>
+                  <div class="setup-step-title-wrap">
+                    <h4 class="setup-step-title">Weekly Timetable</h4>
+                    <span class="badge badge-caution" id="setup-step2-badge">Action Required</span>
+                  </div>
+                </div>
+                <p class="setup-step-desc" id="setup-step2-desc">
+                  Map your recurring class schedule Monday through Saturday with timings and component types.
+                </p>
+                <div class="setup-step-actions">
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-setup-mode-add-slot">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <span>Add Class Slot</span>
+                  </button>
+                  <a href="#timetable" class="btn btn-outline btn-sm">View Timetable</a>
+                </div>
+              </div>
+
+              <!-- Step 3: Semester Dates -->
+              <div class="card setup-step-card" id="card-setup-semester">
+                <div class="setup-step-card-header">
+                  <div class="setup-step-number">3</div>
+                  <div class="setup-step-title-wrap">
+                    <h4 class="setup-step-title">Semester Dates</h4>
+                    <span class="badge badge-safe" id="setup-step3-badge">Configured</span>
+                  </div>
+                </div>
+                <p class="setup-step-desc" id="setup-step3-desc">
+                  Set start and end dates used to automatically schedule classes and exclude holiday breaks.
+                </p>
+                <div class="setup-step-actions">
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-setup-mode-config-dates">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    <span>Configure Dates</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Configuration Overview Review Card -->
+            <div class="card setup-overview-card">
+              <h4 class="setup-overview-title">Configuration Summary</h4>
+              <div class="setup-overview-content" id="setup-mode-review-content">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <!-- Complete Setup Action Footer -->
+            <div class="card setup-complete-card">
+              <div class="setup-complete-info">
+                <h4 class="setup-complete-title">Ready to finish setup?</h4>
+                <p class="setup-complete-desc">
+                  Validates configuration and generates semester sessions.
+                </p>
+              </div>
+              <button type="button" class="btn btn-safe btn-lg" id="btn-dash-complete-setup">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>Complete Setup</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- ============================================== -->
+          <!-- DASHBOARD: DAILY MODE CONTAINER               -->
+          <!-- Displayed when appMode === 'DAILY_MODE'        -->
+          <!-- Attendance-first experience: scheduled classes,-->
+          <!-- Attended/Absent actions, overall ring.        -->
+          <!-- STRICTLY NO Add Subject / Add Slot buttons     -->
+          <!-- ============================================== -->
+          <div class="dash-mode-container" id="dash-daily-mode-container">
+            <!-- Hero Section: Overall Attendance Ring + Today's Schedule -->
+            <div class="dash-hero-grid">
+              <!-- Hero Card 1: Overall Attendance with Large Circular Progress Ring -->
+              <div class="card hero-overall-card" id="card-metric-overall">
+                <div class="card-header hero-card-header">
+                  <div class="hero-card-title-group">
+                    <span class="hero-card-title">Overall Attendance</span>
+                  </div>
+                  <span class="badge badge-safe" id="dash-overall-status-pill">On Track</span>
+                </div>
+                <div class="hero-overall-body">
+                  <!-- Large Circular Progress Ring -->
+                  <div class="overall-ring-container" id="overall-circular-ring">
+                    <svg class="overall-ring-svg" viewBox="0 0 180 180" width="168" height="168">
+                      <circle class="ring-track" cx="90" cy="90" r="74" stroke-width="12"></circle>
+                      <circle class="ring-progress" id="dash-overall-circle" cx="90" cy="90" r="74" stroke-width="12" stroke-linecap="round" stroke-dasharray="464.96" stroke-dashoffset="464.96"></circle>
+                    </svg>
+                    <div class="overall-ring-center">
+                      <span class="overall-ring-percent" id="dash-overall-percent">0.0%</span>
+                      <span class="badge badge-subtle overall-ring-target" id="dash-overall-target-text">Target: 75%</span>
+                      <span id="dash-overall-status-text" style="display: none;">On Track</span>
+                      <span id="dash-overall-status-badge" style="display: none;">On Track</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Retain hidden elements for complete backward compatibility with test runner -->
+                <div id="dash-overall-classes" style="display: none;"></div>
+                <div class="metric-progress-track" style="display: none;">
+                  <div class="metric-progress-bar" id="dash-overall-bar" style="width: 0%;"></div>
+                </div>
+              </div>
+
+              <!-- Hero Card 2: Today's Schedule -->
+              <div class="card hero-today-card" id="card-today-schedule">
+                <div class="card-header hero-card-header">
+                  <div class="hero-card-title-group">
+                    <span class="hero-card-title">Today's Schedule</span>
+                    <span class="badge badge-subtle" id="dash-today-date-badge">Today</span>
+                  </div>
+                  <div style="display: flex; gap: 0.35rem; align-items: center;">
+                    <a href="#quick-attendance" class="btn btn-ghost btn-xs" style="color: var(--color-safe); font-weight: 600;" title="Open Quick Attendance">Mark Today →</a>
+                    <a href="#timetable" class="btn btn-ghost btn-xs" title="Open Timetable">Full Schedule →</a>
+                  </div>
+                </div>
+                <div class="card-body hero-today-body">
+                  <div class="dash-today-schedule-list" id="dash-today-schedule-list">
+                    <!-- Dynamically populated with today's classes or empty silence message -->
+                    <div class="empty-state-today">
+                      <span class="empty-today-emoji">☕</span>
+                      <h4>No classes. Enjoy the silence.</h4>
+                      <p>No classes scheduled for today on your timetable.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Attention Needed Alert Section (Rendered when subjects are in danger or caution) -->
+            <div class="dash-attention-section" id="dash-attention-needed-container" style="display: none;">
+              <div class="attention-section-header">
+                <div class="attention-title-group">
+                  <span class="attention-icon">⚠️</span>
+                  <h4 class="attention-title">Attention Needed</h4>
+                </div>
+                <span class="badge badge-danger" id="dash-danger-summary">0 subjects in danger</span>
+              </div>
+              <div class="attention-cards-grid" id="dash-attention-cards-grid">
+                <!-- Dynamically populated with compact attention cards -->
+              </div>
+            </div>
+
+            <!-- Quick Actions & Core Metrics Strip (NO Add Subject or Add Slot buttons in Daily Mode) -->
+            <div class="dash-toolbar-strip">
+              <div class="dash-quick-actions">
+                <a href="#quick-attendance" class="btn btn-primary" id="btn-dash-mark-att">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M20 6L9 17l-5-5"/>
+                  </svg>
+                  <span>Mark Daily Attendance</span>
+                </a>
+                <a href="#timetable" class="btn btn-outline">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                    <line x1="16" y1="2" x2="16" y2="6"/>
+                    <line x1="8" y1="2" x2="8" y2="6"/>
+                    <line x1="3" y1="10" x2="21" y2="10"/>
+                  </svg>
+                  <span>View Timetable</span>
+                </a>
+                <a href="#calendar" class="btn btn-outline">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                    <line x1="16" y1="2" x2="16" y2="6"/>
+                    <line x1="8" y1="2" x2="8" y2="6"/>
+                    <line x1="3" y1="10" x2="21" y2="10"/>
+                  </svg>
+                  <span>Academic Calendar</span>
+                </a>
+              </div>
+
+              <div class="dash-metrics-pills">
+                <div class="metric-pill pill-total">
+                  <span class="metric-pill-dot dot-primary"></span>
+                  <span class="metric-pill-lbl">Total Subjects:</span>
+                  <strong class="metric-pill-val" id="dash-total-subjects">0</strong>
+                  <span id="dash-subject-types" style="display: none;">0 Theory • 0 Lab</span>
+                </div>
+                <div class="metric-pill pill-safe">
+                  <span class="metric-pill-dot dot-safe"></span>
+                  <span class="metric-pill-lbl">Meeting Target:</span>
+                  <strong class="metric-pill-val text-safe" id="dash-safe-subjects">0</strong>
+                  <span id="dash-safe-status-label" style="display: none;">On track</span>
+                  <span id="dash-safe-bunks-summary" style="display: none;">Bunks available</span>
+                </div>
+                <div class="metric-pill pill-danger">
+                  <span class="metric-pill-dot dot-danger"></span>
+                  <span class="metric-pill-lbl">Below Target:</span>
+                  <strong class="metric-pill-val text-danger" id="dash-danger-subjects">0</strong>
+                  <span id="dash-danger-status-label" style="display: none;">Needs attention</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dashboard Subjects Overview Section (NO Add Subject button in Daily Mode) -->
+            <div class="section-container">
+              <div class="section-header">
+                <div>
+                  <h3 class="section-title">Subject Attendance Overview</h3>
+                </div>
+                <div class="section-actions">
+                  <a href="#subjects" class="btn btn-ghost btn-sm">
+                    <span>Manage All</span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="9 18 15 12 9 6"/>
+                    </svg>
+                  </a>
+                </div>
+              </div>
+
+              <!-- Subject Cards Container -->
+              <div class="subjects-grid" id="dash-subjects-grid">
+                <!-- Dynamically populated or empty state -->
+              </div>
+            </div>
+
+            <!-- Secondary Tools & Shortcuts Section -->
+            <div class="dashboard-quick-tools" id="dashboard-quick-tools">
+              <div class="quick-tools-header">
+                <span class="quick-tools-title">Secondary Tools & Shortcuts</span>
+              </div>
+              <div class="quick-tools-grid">
+                <a href="#tomorrow" class="quick-tool-card" id="link-quick-tomorrow">
+                  <div class="quick-tool-icon">📅</div>
+                  <div class="quick-tool-info">
+                    <span class="quick-tool-label">Check tomorrow’s schedule →</span>
+                  </div>
+                </a>
+                <a href="#simulator" class="quick-tool-card">
+                  <div class="quick-tool-icon">🔮</div>
+                  <div class="quick-tool-info">
+                    <span class="quick-tool-label">What-If Simulator →</span>
+                  </div>
+                </a>
+                <a href="#timetable" class="quick-tool-card">
+                  <div class="quick-tool-icon">🗓️</div>
+                  <div class="quick-tool-info">
+                    <span class="quick-tool-label">Weekly Timetable →</span>
+                  </div>
+                </a>
+                <a href="#settings" class="quick-tool-card">
+                  <div class="quick-tool-icon">⚙️</div>
+                  <div class="quick-tool-info">
+                    <span class="quick-tool-label">Backup & Settings →</span>
+                  </div>
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- VIEW: QUICK DAILY ATTENDANCE (“Mark Today's Classes”) -->
+        <!-- ============================================== -->
+        <section class="app-view" id="view-quick-attendance" aria-label="Quick Daily Attendance View">
+          <div class="view-header">
+            <div>
+              <h2 class="view-title">Daily Attendance</h2>
+            </div>
+            <div class="quick-att-date-controls">
+              <button type="button" class="btn btn-outline btn-sm" id="btn-quick-prev-day" title="Previous Day">←</button>
+              <span class="badge badge-primary" id="badge-quick-att-date">Today</span>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-quick-next-day" title="Next Day">→</button>
+              <button type="button" class="btn btn-outline btn-xs quick-queue-return-btn" id="btn-quick-pending-queue" style="display: none;" title="Show Chronological Pending Queue & Today">Pending Queue</button>
+            </div>
+          </div>
+
+          <!-- Quick Summary Bar -->
+          <div class="quick-att-summary-bar card" id="quick-att-summary-card" style="margin-bottom: 1.5rem;">
+            <div class="quick-summary-item">
+              <span class="quick-summary-label">Total Classes</span>
+              <span class="quick-summary-val" id="quick-att-total-classes">0</span>
+            </div>
+            <div class="quick-summary-item">
+              <span class="quick-summary-label">Attended</span>
+              <span class="quick-summary-val text-safe" id="quick-att-attended-count">0</span>
+            </div>
+            <div class="quick-summary-item">
+              <span class="quick-summary-label">Absent / Missed</span>
+              <span class="quick-summary-val text-danger" id="quick-att-missed-count">0</span>
+            </div>
+            <div class="quick-summary-item">
+              <span class="quick-summary-label">Unmarked</span>
+              <span class="quick-summary-val" id="quick-att-unmarked-count">0</span>
+            </div>
+          </div>
+
+          <!-- Classes Stack -->
+          <div class="quick-att-stack" id="quick-att-classes-stack">
+            <!-- Dynamically populated -->
+          </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- VIEW 2: TOMORROW PLANNER (“Can I take tomorrow off?”) -->
+        <!-- ============================================== -->
+        <section class="app-view" id="view-tomorrow" aria-label="Tomorrow Planner View">
+          <!-- Tomorrow Planner Top Header Banner -->
+          <div class="planner-header-card">
+            <div class="planner-header-left">
+              <div class="planner-date-badge">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                  <line x1="16" y1="2" x2="16" y2="6"/>
+                  <line x1="8" y1="2" x2="8" y2="6"/>
+                  <line x1="3" y1="10" x2="21" y2="10"/>
+                </svg>
+                <span id="planner-tomorrow-date-full">Friday, October 16, 2026</span>
+              </div>
+              <h2 class="planner-title">“Can I take tomorrow off?”</h2>
+            </div>
+          </div>
+
+          <!-- THE RECOMMENDATION CALLOUT BOX (Section 6.D) -->
+          <div class="recommendation-box" id="planner-recommendation-box">
+            <div class="recommendation-badge-row">
+              <span class="recommendation-status-pill" id="planner-rec-badge">Calculating...</span>
+              <span class="recommendation-date-label" id="planner-rec-classes-summary">0 classes scheduled</span>
+            </div>
+            <h3 class="recommendation-headline" id="planner-rec-headline">
+              Simulating tomorrow's schedule...
+            </h3>
+
+            <!-- Distinguish ALREADY below subjects from tomorrow impact -->
+            <div class="rec-alert-subbox" id="planner-rec-existing-alert" style="display: none;">
+              <div class="rec-alert-title">⚠️ Existing Shortage Detected!</div>
+            </div>
+          </div>
+
+          <!-- Tomorrow Planner Content Layout (Grid of Schedule + Live Simulation) -->
+          <div class="planner-grid">
+            <!-- Left Column: Tomorrow's Schedule & Absence Selector -->
+            <div class="planner-col schedule-col">
+              <div class="card planner-card">
+                <div class="card-header">
+                  <div>
+                    <h4 class="card-title">Tomorrow's Schedule</h4>
+                    <p class="card-subtitle" id="planner-schedule-subtitle">Check the classes you want to bunk</p>
+                  </div>
+                  <div class="schedule-quick-toggles">
+                    <button type="button" class="btn btn-ghost btn-xs" id="btn-planner-select-all">Select All (Full Day Off)</button>
+                    <button type="button" class="btn btn-ghost btn-xs" id="btn-planner-clear-all">Clear (Attend All)</button>
+                  </div>
+                </div>
+
+                <div class="card-body">
+                  <!-- List of Tomorrow's Scheduled Slots -->
+                  <div class="tomorrow-slots-list" id="tomorrow-slots-list">
+                    <!-- Populated dynamically -->
+                  </div>
+
+                  <!-- Empty State when no classes exist for tomorrow -->
+                  <div class="empty-state-box" id="tomorrow-slots-empty" style="display: none;">
+                    <div class="empty-state-icon">
+                      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <circle cx="12" cy="12" r="10"/>
+                        <path d="M8 14s1.5 2 4 2 4-2 4-2"/>
+                        <line x1="9" y1="9" x2="9.01" y2="9"/>
+                        <line x1="15" y1="9" x2="15.01" y2="9"/>
+                      </svg>
+                    </div>
+                    <h4>No classes scheduled tomorrow</h4>
+                    <p>Tomorrow is completely free according to your timetable! You can safely take the day off.</p>
+                  </div>
+                </div>
+
+                <!-- Footer with Action to Record Tomorrow's Attendance -->
+                <div class="card-footer planner-footer">
+                  <div class="record-meta-info" id="planner-record-meta">
+                    <span id="planner-record-status-note">Attendance not yet recorded.</span>
+                  </div>
+                  <button type="button" class="btn btn-success" id="btn-open-record-modal">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                      <polyline points="17 21 17 13 7 13 7 21"/>
+                      <polyline points="7 3 7 8 15 8"/>
+                    </svg>
+                    <span>Record Tomorrow's Attendance</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Recently Recorded History / Undo Card for Tomorrow -->
+              <div class="card history-subcard" id="planner-undo-card" style="display: none;">
+                <div class="history-subcard-content">
+                  <div class="history-subcard-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"/>
+                      <polyline points="12 8 8 12 12 16"/>
+                      <path d="M16 12H8"/>
+                    </svg>
+                  </div>
+                  <div class="history-subcard-text">
+                    <div class="history-subcard-title" id="planner-undo-title">Attendance Recorded</div>
+                    <div class="history-subcard-desc" id="planner-undo-desc">Accidentally logged? You can revert this record.</div>
+                  </div>
+                  <button type="button" class="btn btn-danger-ghost btn-sm" id="btn-planner-undo-record">Undo Record</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Column: Simulated Impact & Scenario Comparison -->
+            <div class="planner-col simulation-col">
+              <!-- Live Subject Simulation Breakdown -->
+              <div class="card planner-card">
+                <div class="card-header">
+                  <div>
+                    <h4 class="card-title">Projected Attendance Impact</h4>
+                    <p class="card-subtitle">Exact numbers for affected subjects</p>
+                  </div>
+                  <span class="badge badge-subtle">Simulation Only</span>
+                </div>
+                <div class="card-body">
+                  <div class="simulation-subjects-list" id="tomorrow-sim-subjects-list">
+                    <!-- Populated dynamically -->
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3-Way Scenario Comparison (Section 6.E) -->
+              <div class="card planner-card">
+                <div class="card-header">
+                  <div>
+                    <h4 class="card-title">Scenario Comparison</h4>
+                    <p class="card-subtitle">Compare all tomorrow possibilities</p>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div class="scenarios-grid">
+                    <!-- Scenario 1: Attend All -->
+                    <div class="scenario-card" id="scenario-attend-all">
+                      <div class="scenario-badge badge-safe">Best Attendance</div>
+                      <h5 class="scenario-name">Attend All Classes</h5>
+                      <div class="scenario-overall" id="scen-attend-all-percent">--%</div>
+                      <p class="scenario-sub" id="scen-attend-all-sub">0 bunks taken</p>
+                      <div class="scenario-bar">
+                        <div class="scenario-bar-fill bar-safe" id="scen-attend-all-bar" style="width: 0%;"></div>
+                      </div>
+                    </div>
+
+                    <!-- Scenario 2: Current Selected Plan -->
+                    <div class="scenario-card scenario-card-selected" id="scenario-selected">
+                      <div class="scenario-badge badge-primary">Current Plan</div>
+                      <h5 class="scenario-name">Selected Absences</h5>
+                      <div class="scenario-overall" id="scen-selected-percent">--%</div>
+                      <p class="scenario-sub" id="scen-selected-sub">0 bunks taken</p>
+                      <div class="scenario-bar">
+                        <div class="scenario-bar-fill bar-primary" id="scen-selected-bar" style="width: 0%;"></div>
+                      </div>
+                    </div>
+
+                    <!-- Scenario 3: Full Day Off -->
+                    <div class="scenario-card" id="scenario-bunk-all">
+                      <div class="scenario-badge badge-danger">Maximum Bunk</div>
+                      <h5 class="scenario-name">Full Day Off</h5>
+                      <div class="scenario-overall" id="scen-bunk-all-percent">--%</div>
+                      <p class="scenario-sub" id="scen-bunk-all-sub">All classes missed</p>
+                      <div class="scenario-bar">
+                        <div class="scenario-bar-fill bar-danger" id="scen-bunk-all-bar" style="width: 0%;"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- VIEW 3: SUBJECT MANAGEMENT -->
+        <!-- ============================================== -->
+        <section class="app-view" id="view-subjects" aria-label="Subjects View">
+          <div class="view-header-bar">
+            <div>
+              <h2 class="view-title">Subjects</h2>
+            </div>
+            <div class="view-header-actions">
+              <button type="button" class="btn btn-primary" id="btn-open-add-subject-modal">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <line x1="12" y1="5" x2="12" y2="19"/>
+                  <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                <span>Add Subject</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Subject Overview Summary Bar -->
+          <div class="subjects-overview-summary">
+            <div class="metric-pill pill-total">
+              <span class="metric-pill-dot dot-primary"></span>
+              <span class="metric-pill-lbl">Total Subjects:</span>
+              <strong class="metric-pill-val" id="sub-stat-total">0</strong>
+            </div>
+            <div class="metric-pill pill-safe">
+              <span class="metric-pill-dot dot-safe"></span>
+              <span class="metric-pill-lbl">On Track:</span>
+              <strong class="metric-pill-val text-safe" id="sub-stat-safe">0</strong>
+            </div>
+            <div class="metric-pill pill-danger">
+              <span class="metric-pill-dot dot-danger"></span>
+              <span class="metric-pill-lbl">Needing Attention:</span>
+              <strong class="metric-pill-val text-danger" id="sub-stat-danger">0</strong>
+            </div>
+          </div>
+
+          <!-- Filters and Search Toolbar -->
+          <div class="toolbar-card">
+            <div class="search-input-wrapper">
+              <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input type="text" id="subjects-search-input" class="search-input" placeholder="Search subjects by name or component..." aria-label="Search subjects">
+            </div>
+            <div class="filter-controls">
+              <select id="filter-subject-status" class="form-select form-select-sm" aria-label="Filter by status">
+                <option value="all">All Statuses</option>
+                <option value="safe">On track (Safe)</option>
+                <option value="caution">At risk (Near limit)</option>
+                <option value="danger">Recovery needed (Below target)</option>
+              </select>
+              <select id="filter-subject-type" class="form-select form-select-sm" aria-label="Filter by type">
+                <option value="all">All Types</option>
+                <option value="Theory">Theory only</option>
+                <option value="Lab">Lab only</option>
+                <option value="Theory + Lab">Theory + Lab</option>
+              </select>
+              <select id="filter-subject-sort" class="form-select form-select-sm" aria-label="Sort subjects">
+                <option value="default">Sort: Default</option>
+                <option value="pct-asc">Attendance: Low to High</option>
+                <option value="pct-desc">Attendance: High to Low</option>
+                <option value="name">Name: A to Z</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Full Subject Cards Grid -->
+          <div class="subjects-grid" id="full-subjects-grid">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Empty State -->
+          <div class="empty-state-card" id="subjects-empty-state" style="display: none;">
+            <div class="empty-icon-circle">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+              </svg>
+            </div>
+            <h3>No subjects added yet</h3>
+            <p>Start by adding your courses, required attendance percentages, and current attendance counts.</p>
+            <button type="button" class="btn btn-primary" id="btn-empty-add-subject">Add Your First Subject</button>
+          </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- VIEW 4: TIMETABLE & ACADEMIC CALENDAR -->
+        <!-- ============================================== -->
+        <section class="app-view" id="view-timetable" aria-label="Timetable & Calendar View">
+          <!-- Timetable Top Bar -->
+          <div class="view-header-bar">
+            <div>
+              <h2 class="view-title" id="timetable-view-title">Weekly Timetable</h2>
+              <p class="view-subtitle" id="timetable-view-subtitle">Configure and view your recurring weekly class schedule.</p>
+            </div>
+            <div class="view-header-actions" id="timetable-header-actions">
+              <span class="badge badge-safe" id="timetable-status-badge" style="display: none;">Finalized</span>
+              <button type="button" class="btn btn-outline" id="btn-open-semester-modal" title="Configure Semester Dates">
+                <span>🗓️ Semester Dates</span>
+              </button>
+              <button type="button" class="btn btn-outline" id="btn-edit-timetable">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 20h9"/>
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                </svg>
+                <span id="label-edit-timetable">Edit Timetable</span>
+              </button>
+              <button type="button" class="btn btn-safe" id="btn-finalize-timetable" style="display: none;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+                <span>Finalize Timetable</span>
+              </button>
+              <button type="button" class="btn btn-primary" id="btn-open-add-slot-modal">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <line x1="12" y1="5" x2="12" y2="19"/>
+                  <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                <span>Add Class Slot</span>
+              </button>
+              <button type="button" class="btn btn-outline" id="btn-open-add-event-modal" style="display: none;" title="Add Holiday or Academic Event">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                  <line x1="16" y1="2" x2="16" y2="6"/>
+                  <line x1="8" y1="2" x2="8" y2="6"/>
+                  <line x1="3" y1="10" x2="21" y2="10"/>
+                </svg>
+                <span>Add Holiday / Event</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Main Timetable Subview Switcher: Weekly Timetable (Default) vs Academic Calendar -->
+          <div class="timetable-main-nav card">
+            <div class="timetable-subview-toggle" role="group" aria-label="Timetable View Mode">
+              <button type="button" class="btn-subview active" id="btn-subview-weekly" data-subview="weekly">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                  <line x1="3" y1="10" x2="21" y2="10"/>
+                  <line x1="9" y1="4" x2="9" y2="22"/>
+                  <line x1="15" y1="4" x2="15" y2="22"/>
+                </svg>
+                <span>Weekly Timetable</span>
+              </button>
+              <button type="button" class="btn-subview" id="btn-subview-calendar" data-subview="calendar">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                  <line x1="16" y1="2" x2="16" y2="6"/>
+                  <line x1="8" y1="2" x2="8" y2="6"/>
+                  <line x1="3" y1="10" x2="21" y2="10"/>
+                </svg>
+                <span>Academic Calendar & History</span>
+              </button>
+            </div>
+            <div class="timetable-subview-info" id="timetable-subview-summary">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- ======================================================== -->
+          <!-- SUBVIEW 1: WEEKLY TIMETABLE TEMPLATE (DEFAULT) -->
+          <!-- ======================================================== -->
+          <div class="timetable-subview-container" id="timetable-weekly-container">
+            <!-- Setup Mode Guidance Banner (Visible only in setup mode) -->
+            <div class="timetable-setup-banner card" id="timetable-setup-banner" style="display: none;">
+              <div>
+                <div class="setup-banner-title">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="12" y1="8" x2="12" y2="12"/>
+                    <line x1="12" y1="16" x2="12.01" y2="16"/>
+                  </svg>
+                  <span>Timetable Setup in Progress</span>
+                </div>
+                <p class="setup-banner-desc" id="timetable-setup-desc">
+                  Configure your weekly class schedule once. When you're ready, click Finalize Timetable.
+                </p>
+                <div class="setup-banner-checklist" id="timetable-setup-checklist">
+                  <!-- Populated dynamically: Subjects Created, Slots Assigned, Semester Range -->
+                </div>
+              </div>
+              <div class="setup-banner-actions">
+                <button type="button" class="btn btn-safe" id="btn-banner-finalize">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="20 6 9 17 4 12"/>
+                  </svg>
+                  <span>Finalize Timetable</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Mobile Day Selector Tabs (Mon - Sat / Sun) -->
+            <div class="weekly-mobile-day-tabs" id="weekly-mobile-day-tabs" role="tablist" aria-label="Select Weekday">
+              <!-- Generated dynamically: Mon, Tue, Wed, Thu, Fri, Sat, Sun -->
+            </div>
+
+            <!-- Weekly Multi-Column Timetable Grid (Monday through Saturday, optional Sunday) -->
+            <div class="weekly-grid-container" id="weekly-timetable-grid">
+              <!-- Generated dynamically: 6 (or 7) weekday columns -->
+            </div>
+          </div>
+
+          <!-- ======================================================== -->
+          <!-- SUBVIEW 2: ACADEMIC CALENDAR & HISTORY (SECONDARY) -->
+          <!-- ======================================================== -->
+          <div class="timetable-subview-container" id="timetable-calendar-container" style="display: none;">
+            <!-- Calendar Navigation & View Toolbar -->
+            <div class="calendar-main-toolbar card">
+              <div class="calendar-toolbar-left">
+                <!-- View Switcher -->
+                <div class="calendar-view-toggle" role="group" aria-label="Calendar View Selector">
+                  <button type="button" class="btn-cal-view" id="btn-view-day" data-view="day">Day</button>
+                  <button type="button" class="btn-cal-view" id="btn-view-week" data-view="week">Week</button>
+                  <button type="button" class="btn-cal-view active" id="btn-view-month" data-view="month">Month</button>
+                </div>
+
+                <!-- Date Navigation -->
+                <div class="calendar-nav-controls">
+                  <button type="button" class="btn-icon-subtle" id="btn-cal-prev" aria-label="Previous period" title="Previous">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                      <polyline points="15 18 9 12 15 6"/>
+                    </svg>
+                  </button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-cal-today">Today</button>
+                  <button type="button" class="btn-icon-subtle" id="btn-cal-next" aria-label="Next period" title="Next">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                      <polyline points="9 18 15 12 9 6"/>
+                    </svg>
+                  </button>
+                </div>
+
+                <!-- Current Period Heading -->
+                <h3 class="calendar-period-title" id="cal-period-title">October 2026</h3>
+              </div>
+
+              <div class="calendar-toolbar-right">
+                <div class="cal-quick-stats" id="cal-quick-stats">
+                  <!-- Populated dynamically -->
+                </div>
+              </div>
+            </div>
+
+            <!-- Calendar Filters & Color Legend Strip -->
+            <div class="calendar-filter-legend-strip card">
+              <!-- Filter Controls -->
+              <div class="calendar-filters-row">
+                <div class="filter-item">
+                  <label for="cal-filter-subject" class="visually-hidden">Subject Filter</label>
+                  <select id="cal-filter-subject" class="form-select form-select-sm" aria-label="Filter calendar by subject">
+                    <option value="all">All Subjects</option>
+                  </select>
+                </div>
+
+                <div class="filter-item">
+                  <label for="cal-filter-component" class="visually-hidden">Component Filter</label>
+                  <select id="cal-filter-component" class="form-select form-select-sm" aria-label="Filter calendar by component">
+                    <option value="all">All Components</option>
+                    <option value="Theory">Theory only</option>
+                    <option value="Lab">Lab only</option>
+                  </select>
+                </div>
+
+                <div class="filter-item">
+                  <label for="cal-filter-status" class="visually-hidden">Status Filter</label>
+                  <select id="cal-filter-status" class="form-select form-select-sm" aria-label="Filter calendar by status">
+                    <option value="all">All Statuses</option>
+                    <option value="attended">Attended</option>
+                    <option value="missed">Missed</option>
+                    <option value="upcoming">Upcoming</option>
+                    <option value="not_recorded">Not Recorded</option>
+                  </select>
+                </div>
+
+                <div class="calendar-filter-toggles">
+                  <label class="toggle-pill-label" title="Show or hide holidays">
+                    <input type="checkbox" id="cal-toggle-holidays" checked>
+                    <span class="toggle-pill-check"></span>
+                    <span class="toggle-pill-text">Holidays</span>
+                  </label>
+                  <label class="toggle-pill-label" title="Show or hide academic events">
+                    <input type="checkbox" id="cal-toggle-events" checked>
+                    <span class="toggle-pill-check"></span>
+                    <span class="toggle-pill-text">Academic Events</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Visible Legend -->
+              <div class="calendar-legend-bar" role="region" aria-label="Calendar Color Legend">
+                <span class="legend-item legend-attended"><span class="legend-dot"></span> Attended</span>
+                <span class="legend-item legend-missed"><span class="legend-dot"></span> Missed</span>
+                <span class="legend-item legend-upcoming"><span class="legend-dot"></span> Upcoming</span>
+                <span class="legend-item legend-unrecorded"><span class="legend-dot"></span> Not Recorded</span>
+                <span class="legend-item legend-holiday"><span class="legend-dot"></span> Holiday</span>
+                <span class="legend-item legend-event"><span class="legend-dot"></span> Academic Event</span>
+              </div>
+            </div>
+
+            <!-- CALENDAR VIEW CONTAINER 1: MONTH VIEW (Default) -->
+            <div class="calendar-view-container" id="timetable-month-container">
+              <div class="card calendar-card">
+                <!-- Weekday Header Row -->
+                <div class="calendar-weekdays-row" aria-hidden="true">
+                  <div class="calendar-weekday">Mon</div>
+                  <div class="calendar-weekday">Tue</div>
+                  <div class="calendar-weekday">Wed</div>
+                  <div class="calendar-weekday">Thu</div>
+                  <div class="calendar-weekday">Fri</div>
+                  <div class="calendar-weekday">Sat</div>
+                  <div class="calendar-weekday">Sun</div>
+                </div>
+
+                <!-- Month Days Grid (35-42 cells) -->
+                <div class="calendar-month-grid" id="calendar-month-cells" role="grid" aria-label="Month Calendar">
+                  <!-- Populated dynamically -->
+                </div>
+              </div>
+
+              <!-- Selected Date Agenda / Detail Section -->
+              <div class="card calendar-agenda-card" id="calendar-selected-agenda-container">
+                <div class="card-header">
+                  <div class="day-header-info">
+                    <h3 class="card-title" id="calendar-agenda-title">Schedule for Selected Day</h3>
+                    <span class="badge badge-subtle" id="calendar-agenda-badge">Today</span>
+                  </div>
+                  <div class="agenda-header-actions" style="display: flex; gap: 0.5rem; align-items: center;">
+                    <span class="agenda-count-badge" id="calendar-agenda-count">0 items</span>
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-edit-calendar-day" title="Edit day schedule or mark unexpected holiday">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                      <span>Edit Day</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div class="calendar-agenda-list" id="calendar-agenda-list">
+                    <!-- Populated dynamically with detailed cards -->
+                  </div>
+                  <div class="empty-state-box" id="calendar-agenda-empty" style="display: none;">
+                    <div class="empty-state-icon">
+                      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                        <line x1="16" y1="2" x2="16" y2="6"/>
+                        <line x1="8" y1="2" x2="8" y2="6"/>
+                        <line x1="3" y1="10" x2="21" y2="10"/>
+                      </svg>
+                    </div>
+                    <h4>No classes or events scheduled</h4>
+                    <p>Enjoy your free day or configure your schedule using the options above.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- CALENDAR VIEW CONTAINER 2: WEEK VIEW -->
+            <div class="calendar-view-container" id="timetable-week-container" style="display: none;">
+              <div class="calendar-week-grid" id="calendar-week-grid">
+                <!-- Populated dynamically with 7 day columns -->
+              </div>
+            </div>
+
+            <!-- CALENDAR VIEW CONTAINER 3: DAY VIEW -->
+            <div class="calendar-view-container" id="timetable-day-container" style="display: none;">
+              <div class="timetable-days-nav" role="tablist" aria-label="Timetable Days">
+                <button type="button" class="day-tab" data-day="1" role="tab" aria-selected="false">
+                  <span class="day-tab-name">Mon</span>
+                  <span class="day-tab-count" id="count-day-1">0</span>
+                </button>
+                <button type="button" class="day-tab" data-day="2" role="tab" aria-selected="false">
+                  <span class="day-tab-name">Tue</span>
+                  <span class="day-tab-count" id="count-day-2">0</span>
+                </button>
+                <button type="button" class="day-tab" data-day="3" role="tab" aria-selected="false">
+                  <span class="day-tab-name">Wed</span>
+                  <span class="day-tab-count" id="count-day-3">0</span>
+                </button>
+                <button type="button" class="day-tab" data-day="4" role="tab" aria-selected="false">
+                  <span class="day-tab-name">Thu</span>
+                  <span class="day-tab-count" id="count-day-4">0</span>
+                </button>
+                <button type="button" class="day-tab" data-day="5" role="tab" aria-selected="false">
+                  <span class="day-tab-name">Fri</span>
+                  <span class="day-tab-count" id="count-day-5">0</span>
+                </button>
+                <button type="button" class="day-tab" data-day="6" role="tab" aria-selected="false">
+                  <span class="day-tab-name">Sat</span>
+                  <span class="day-tab-count" id="count-day-6">0</span>
+                </button>
+                <button type="button" class="day-tab" data-day="0" role="tab" aria-selected="false">
+                  <span class="day-tab-name">Sun</span>
+                  <span class="day-tab-count" id="count-day-0">0</span>
+                </button>
+              </div>
+
+              <!-- Selected Day Schedule View -->
+              <div class="card timetable-day-card">
+                <div class="card-header">
+                  <div class="day-header-info">
+                    <h3 class="card-title" id="timetable-selected-day-title">Monday Schedule</h3>
+                    <span class="badge badge-subtle" id="timetable-day-relation-badge">Regular Day</span>
+                  </div>
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-add-slot-for-current-day">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <line x1="12" y1="5" x2="12" y2="19"/>
+                      <line x1="5" y1="12" x2="19" y2="12"/>
+                    </svg>
+                    <span>Add Class to this Day</span>
+                  </button>
+                </div>
+                <div class="card-body">
+                  <div class="timetable-slots-grid" id="timetable-slots-grid">
+                    <!-- Populated dynamically -->
+                  </div>
+
+                  <!-- Day Empty State -->
+                  <div class="empty-state-box" id="timetable-day-empty" style="display: none;">
+                    <div class="empty-state-icon">
+                      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                        <line x1="16" y1="2" x2="16" y2="6"/>
+                        <line x1="8" y1="2" x2="8" y2="6"/>
+                        <line x1="3" y1="10" x2="21" y2="10"/>
+                      </svg>
+                    </div>
+                    <h4>No classes scheduled for this day</h4>
+                    <p>Enjoy your free day or add scheduled classes using the button above.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- VIEW 5: WHAT-IF SIMULATOR -->
+        <!-- ============================================== -->
+        <section class="app-view" id="view-simulator" aria-label="What-If Simulator View">
+          <div class="view-header-bar">
+            <div>
+              <h2 class="view-title">What-If Simulator</h2>
+            </div>
+            <div class="view-header-actions">
+              <span class="badge badge-subtle">Sandbox Mode • Zero Data Saved</span>
+            </div>
+          </div>
+
+          <div class="simulator-layout">
+            <!-- Controls Card -->
+            <div class="card simulator-card">
+              <div class="card-header">
+                <h4 class="card-title">Scenario Parameters</h4>
+              </div>
+              <div class="card-body">
+                <div class="form-group">
+                  <label for="sim-subject-select" class="form-label">Select Subject to Simulate</label>
+                  <select id="sim-subject-select" class="form-select">
+                    <!-- Populated dynamically -->
+                  </select>
+                </div>
+
+                <!-- Simulation Inputs -->
+                <div class="sim-controls-row">
+                  <div class="form-group flex-1">
+                    <label for="sim-attend-input" class="form-label">
+                      <span>Classes to Attend (+N)</span>
+                      <span class="form-val-tag tag-safe" id="sim-attend-val-tag">+0</span>
+                    </label>
+                    <input type="range" id="sim-attend-slider" min="0" max="40" value="0" class="form-range">
+                    <div class="sim-number-input-row">
+                      <input type="number" id="sim-attend-input" min="0" max="200" value="0" class="form-control form-control-sm">
+                      <div class="quick-preset-btns">
+                        <button type="button" class="btn btn-ghost btn-xs" data-attend-add="1">+1</button>
+                        <button type="button" class="btn btn-ghost btn-xs" data-attend-add="3">+3</button>
+                        <button type="button" class="btn btn-ghost btn-xs" data-attend-add="5">+5</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="form-group flex-1">
+                    <label for="sim-miss-input" class="form-label">
+                      <span>Classes to Miss / Bunk (+B)</span>
+                      <span class="form-val-tag tag-danger" id="sim-miss-val-tag">+0</span>
+                    </label>
+                    <input type="range" id="sim-miss-slider" min="0" max="40" value="0" class="form-range">
+                    <div class="sim-number-input-row">
+                      <input type="number" id="sim-miss-input" min="0" max="200" value="0" class="form-control form-control-sm">
+                      <div class="quick-preset-btns">
+                        <button type="button" class="btn btn-ghost btn-xs" data-miss-add="1">+1</button>
+                        <button type="button" class="btn btn-ghost btn-xs" data-miss-add="3">+3</button>
+                        <button type="button" class="btn btn-ghost btn-xs" data-miss-add="5">+5</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="sim-reset-row">
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-reset-simulator">Reset Inputs</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Projection Display Card -->
+            <div class="card simulator-card">
+              <div class="card-header">
+                <h4 class="card-title">Projected Outcome</h4>
+                <span class="badge" id="sim-projected-status-badge">Safe</span>
+              </div>
+              <div class="card-body">
+                <!-- Large Comparison Ring / Bar -->
+                <div class="sim-comparison-box">
+                  <div class="sim-metric-block">
+                    <span class="sim-metric-label">Current Attendance</span>
+                    <div class="sim-circular-container">
+                      <svg class="sim-ring-svg" viewBox="0 0 100 100">
+                        <circle class="ring-track" cx="50" cy="50" r="40" stroke-width="8" />
+                        <circle class="ring-progress" id="sim-current-circle" cx="50" cy="50" r="40" stroke-width="8" />
+                      </svg>
+                      <div class="sim-ring-center">
+                        <span class="sim-metric-value" id="sim-current-percent">0.0%</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="sim-arrow-block">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <line x1="5" y1="12" x2="19" y2="12"/>
+                      <polyline points="12 5 19 12 12 19"/>
+                    </svg>
+                    <span class="sim-delta-pill" id="sim-delta-pill">+0.0%</span>
+                  </div>
+
+                  <div class="sim-metric-block">
+                    <span class="sim-metric-label">Projected Attendance</span>
+                    <div class="sim-circular-container">
+                      <svg class="sim-ring-svg" viewBox="0 0 100 100">
+                        <circle class="ring-track" cx="50" cy="50" r="40" stroke-width="8" />
+                        <circle class="ring-progress" id="sim-projected-circle" cx="50" cy="50" r="40" stroke-width="8" />
+                      </svg>
+                      <div class="sim-ring-center">
+                        <span class="sim-metric-value text-safe" id="sim-projected-percent">0.0%</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Progress Comparison Bar -->
+                <div class="sim-bars-container">
+                  <div class="sim-bar-wrapper">
+                    <div class="sim-bar-label">
+                      <span>Projected vs Required Target (<span id="sim-target-percent-text">75%</span>)</span>
+                    </div>
+                    <div class="progress-track">
+                      <div class="progress-threshold-line" id="sim-target-line" style="left: 75%;" title="Required Target"></div>
+                      <div class="progress-fill" id="sim-projected-bar-fill" style="width: 0%;"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Calculated Analysis Status -->
+                <div class="sim-analysis-card" id="sim-analysis-card">
+                  <div class="sim-analysis-icon" id="sim-analysis-icon">💡</div>
+                  <div class="sim-analysis-content">
+                    <div class="sim-analysis-title" id="sim-analysis-title">Scenario Analysis</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- VIEW 6: SETTINGS & DATA -->
+        <!-- ============================================== -->
+        <section class="app-view" id="view-settings" aria-label="Settings View">
+          <div class="view-header-bar">
+            <div>
+              <h2 class="view-title">Settings & Data Management</h2>
+            </div>
+          </div>
+
+          <div class="settings-grid">
+            <!-- 1. Appearance & Theme Card -->
+            <div class="card">
+              <div class="card-header">
+                <div class="flex-align-center gap-xs">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-primary"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                  <h4 class="card-title">Appearance</h4>
+                </div>
+                <span class="badge badge-primary">Theme</span>
+              </div>
+              <div class="card-body">
+                <div class="form-group">
+                  <label for="setting-theme-select" class="form-label">Active Interface Theme</label>
+                  <select id="setting-theme-select" class="form-select">
+                    <option value="dark">Dark Tech (Default)</option>
+                    <option value="light">Crisp Light</option>
+                    <option value="system">Follow System</option>
+                  </select>
+                  <div class="form-help">Electric blue accents with high contrast for comfortable late-night studying.</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Attendance Preferences Card -->
+            <div class="card">
+              <div class="card-header">
+                <div class="flex-align-center gap-xs">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-safe"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                  <h4 class="card-title">Attendance Preferences</h4>
+                </div>
+                <span class="badge badge-safe">Thresholds</span>
+              </div>
+              <div class="card-body">
+                <form id="settings-form">
+                  <div class="form-group">
+                    <label for="setting-caution-margin" class="form-label">
+                      Caution Margin (%)
+                      <span class="info-tooltip-trigger" title="Subjects with attendance within this percentage above the requirement (or with 0 bunks remaining) are marked with caution.">ℹ️</span>
+                    </label>
+                    <div class="input-with-unit">
+                      <input type="number" id="setting-caution-margin" class="form-control" min="0.5" max="10.0" step="0.5" value="2.0" required>
+                      <span class="unit-addon">%</span>
+                    </div>
+                    <div class="form-help">Default: 2.0%. Triggers amber caution warning when marginally above your target.</div>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="setting-default-target" class="form-label">
+                      Default Required Attendance (%)
+                    </label>
+                    <div class="input-with-unit">
+                      <input type="number" id="setting-default-target" class="form-control" min="1" max="100" step="1" value="75" required>
+                      <span class="unit-addon">%</span>
+                    </div>
+                    <div class="form-help">Pre-filled when creating new subjects (can be configured per subject).</div>
+                  </div>
+
+                  <button type="submit" class="btn btn-primary btn-sm">Save Preferences</button>
+                </form>
+              </div>
+            </div>
+
+            <!-- 3. Academic Configuration Card -->
+            <div class="card">
+              <div class="card-header">
+                <div class="flex-align-center gap-xs">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-primary"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                  <h4 class="card-title">Academic Configuration</h4>
+                </div>
+                <span class="badge badge-subtle">Semester</span>
+              </div>
+              <div class="card-body">
+                <p class="card-text">
+                  Configure your semester start and end dates to enable dated academic calendar tracking, session history, and holiday scheduling.
+                </p>
+                <div style="margin-top: 1rem;">
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-settings-open-sem">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    <span>Configure Semester Dates</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. Data Backup & Management Card -->
+            <div class="card">
+              <div class="card-header">
+                <div class="flex-align-center gap-xs">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-primary"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <h4 class="card-title">Data Management</h4>
+                </div>
+                <span class="badge badge-subtle">Local</span>
+              </div>
+              <div class="card-body">
+                <p class="card-text">
+                  Your attendance data lives exclusively in this browser's localStorage. Export a backup anytime to switch browsers or safeguard records.
+                </p>
+
+                <div class="data-actions-row">
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-export-data">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                      <polyline points="7 10 12 15 17 10"/>
+                      <line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                    <span>Export JSON Backup</span>
+                  </button>
+
+                  <label class="btn btn-outline btn-sm btn-file-label">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                      <polyline points="17 8 12 3 7 8"/>
+                      <line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                    <span>Import JSON Backup</span>
+                    <input type="file" id="import-file-input" accept=".json" style="display: none;">
+                  </label>
+                </div>
+
+                <hr class="card-divider">
+
+                <!-- Setup & Configuration Zone -->
+                <div class="setup-reconfig-block" style="margin: 1rem 0;">
+                  <h5 style="font-size: 0.9rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--text-primary);">Guided Setup Wizard</h5>
+                  <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.75rem;">Re-run the initial 5-step guided setup to reconfigure subjects, targets, weekly timetable, and semester dates.</p>
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-rerun-setup">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+                    <span>Re-run Initial Setup Wizard</span>
+                  </button>
+                </div>
+
+                <hr class="card-divider">
+
+                <!-- Reset Data Danger Zone -->
+                <div class="danger-zone-block">
+                  <h5 class="danger-zone-title">Danger Zone</h5>
+                  <p class="danger-zone-desc">Permanently erase all subjects, timetable entries, and attendance history.</p>
+                  <button type="button" class="btn btn-danger-ghost btn-sm" id="btn-open-reset-modal">Reset All Application Data</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 5. About BunkMate Card -->
+            <div class="card span-full">
+              <div class="card-header">
+                <div class="flex-align-center gap-xs">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-primary"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                  <h4 class="card-title">About BunkMate</h4>
+                </div>
+                <span class="badge badge-safe">v2.5 Release</span>
+              </div>
+              <div class="card-body">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+                  <div>
+                    <h5 style="margin: 0 0 0.25rem 0; font-size: 0.95rem; font-weight: 700;">BunkMate Attendance Companion</h5>
+                    <p style="margin: 0; font-size: 0.82rem; color: var(--text-secondary);">Designed for students to calculate safe bunks with mathematical rigor, track Theory and Lab components independently, and conquer the semester without attendance anxiety.</p>
+                  </div>
+                  <div class="flex-align-center gap-sm">
+                    <span class="badge badge-subtle">100% Offline</span>
+                    <span class="badge badge-subtle">Zero Telemetry</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Mathematical Formulas & Transparent Policy Explainer -->
+            <div class="card span-full">
+              <div class="card-header">
+                <h4 class="card-title">Attendance Formulas Reference (Total Semester Model)</h4>
+              </div>
+              <div class="card-body formulas-guide">
+                <div class="formula-item">
+                  <div class="formula-name">Classes Held & Remaining</div>
+                  <code class="formula-code">Held = Attended + Missed | Remaining = Total - Held</code>
+                  <p class="formula-desc">Held classes represent lectures that have already happened. Remaining classes are upcoming in the semester.</p>
+                </div>
+                <div class="formula-item">
+                  <div class="formula-name">Current Attendance</div>
+                  <code class="formula-code">(Attended / Held) × 100</code>
+                  <p class="formula-desc">Exact percentage of classes held so far. If 0 classes held, safely displays "No classes recorded yet".</p>
+                </div>
+                <div class="formula-item">
+                  <div class="formula-name">Max Additional Bunks Allowed</div>
+                  <code class="formula-code">min(Remaining, floor(Total × (100 - Req%) / 100) - Missed)</code>
+                  <p class="formula-desc">Maximum additional upcoming classes you can miss while keeping semester attendance ≥ target. Bounded by remaining classes; 0 if already below target.</p>
+                </div>
+                <div class="formula-item">
+                  <div class="formula-name">Minimum Remaining to Attend</div>
+                  <code class="formula-code">max(0, ceil(Total × Req% / 100) - Attended)</code>
+                  <p class="formula-desc">The minimum number of remaining classes you must attend to achieve the target by semester end.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Mobile Bottom Navigation Bar (< 768px) -->
+      <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+        <a href="#dashboard" class="mobile-nav-item active" data-nav="dashboard">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+          </svg>
+          <span>Home</span>
+        </a>
+        <a href="#subjects" class="mobile-nav-item" data-nav="subjects">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+          </svg>
+          <span>Subjects</span>
+        </a>
+        <a href="#timetable" class="mobile-nav-item" data-nav="timetable">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+            <line x1="9" y1="4" x2="9" y2="22"/>
+            <line x1="15" y1="4" x2="15" y2="22"/>
+          </svg>
+          <span>Timetable</span>
+        </a>
+        <a href="#calendar" class="mobile-nav-item" data-nav="calendar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+            <line x1="16" y1="2" x2="16" y2="6"/>
+            <line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+            <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>
+          </svg>
+          <span>Calendar</span>
+        </a>
+        <button type="button" class="mobile-nav-item" id="btn-mobile-more" aria-label="More navigation options">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="1.5"/>
+            <circle cx="6" cy="12" r="1.5"/>
+            <circle cx="18" cy="12" r="1.5"/>
+          </svg>
+          <span>More</span>
+        </button>
+      </nav>
+
+      <!-- Mobile More Options Sheet -->
+      <div class="mobile-more-sheet" id="mobile-more-sheet" role="dialog" aria-modal="true" aria-label="More Options">
+        <div class="mobile-more-backdrop" id="mobile-more-backdrop"></div>
+        <div class="mobile-more-panel">
+          <div class="mobile-more-header">
+            <h4>More Sections</h4>
+            <button type="button" class="btn-close-modal" id="btn-close-mobile-more" aria-label="Close menu">&times;</button>
+          </div>
+          <div class="mobile-more-links">
+            <a href="#tomorrow" class="mobile-more-link" data-nav="tomorrow">
+              <span class="more-icon">📅</span>
+              <div class="more-info">
+                <span class="more-title">Tomorrow Planner</span>
+              </div>
+            </a>
+            <a href="#simulator" class="mobile-more-link" data-nav="simulator">
+              <span class="more-icon">🔮</span>
+              <div class="more-info">
+                <span class="more-title">What-If Simulator</span>
+              </div>
+            </a>
+            <a href="#settings" class="mobile-more-link" data-nav="settings">
+              <span class="more-icon">⚙️</span>
+              <div class="more-info">
+                <span class="more-title">Settings & Data</span>
+              </div>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sidebar Hover Tooltip (Icon-Only Mode) -->
+  <div class="sidebar-nav-tooltip" id="sidebar-tooltip" role="tooltip" aria-hidden="true"></div>
+
+  <!-- ============================================== -->
+  <!-- ACCESSIBLE MODALS AND DIALOGS -->
+  <!-- ============================================== -->
+
+  <!-- 1. ADD / EDIT SUBJECT MODAL -->
+  <dialog class="modal" id="modal-subject" aria-labelledby="modal-subject-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-subject-title">Add New Subject</h3>
+        <button type="button" class="btn-close-modal" id="btn-close-subject-modal" aria-label="Close dialog">&times;</button>
+      </div>
+      <form id="form-subject" novalidate>
+        <input type="hidden" id="subject-id-input" value="">
+        <div class="modal-body">
+          <!-- Row 1: Subject Name & Type -->
+          <div class="form-row">
+            <div class="form-group flex-2">
+              <label for="subject-name-input" class="form-label">Subject Name <span class="required-star">*</span></label>
+              <input type="text" id="subject-name-input" class="form-control" placeholder="e.g. Mathematics, Operating Systems" maxlength="80" required>
+              <div class="form-error" id="err-subject-name">Please enter a valid subject name.</div>
+            </div>
+
+            <div class="form-group flex-1">
+              <label for="subject-type-input" class="form-label">Component Type <span class="required-star">*</span></label>
+              <select id="subject-type-input" class="form-select">
+                <option value="Theory">Theory only</option>
+                <option value="Lab">Lab only</option>
+                <option value="Theory + Lab">Theory + Lab</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Theory Component Inputs Group -->
+          <div class="component-form-group" id="group-subject-theory">
+            <div class="component-form-header">
+              <div class="component-card-title-group">
+                <span class="badge badge-primary">Theory Component</span>
+                <span class="component-form-desc">Lectures and classroom sessions</span>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group flex-1">
+                <label for="subject-theory-total-classes-input" class="form-label">Total Semester Classes <span class="required-star">*</span></label>
+                <input type="number" id="subject-theory-total-classes-input" class="form-control" min="1" step="1" value="40" required placeholder="e.g. 40">
+                <div class="form-help">Planned theory classes in semester.</div>
+                <div class="form-error" id="err-theory-total-classes">Total semester classes must be a positive whole number.</div>
+              </div>
+              <div class="form-group flex-1">
+                <label for="subject-theory-target-input" class="form-label">Required Target (%) <span class="required-star">*</span></label>
+                <div class="input-with-unit">
+                  <input type="number" id="subject-theory-target-input" class="form-control" min="1" max="100" step="1" value="75" required>
+                  <span class="unit-addon">%</span>
+                </div>
+                <div class="form-help">Minimum required theory attendance.</div>
+                <div class="form-error" id="err-theory-target">Target must be between 1% and 100%.</div>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group flex-1">
+                <label for="subject-theory-attended-input" class="form-label">Classes Attended So Far <span class="required-star">*</span></label>
+                <input type="number" id="subject-theory-attended-input" class="form-control" min="0" step="1" value="0" required placeholder="e.g. 30">
+                <div class="form-help">Theory classes attended.</div>
+                <div class="form-error" id="err-theory-attended">Attended must be a non-negative whole number.</div>
+              </div>
+              <div class="form-group flex-1">
+                <label for="subject-theory-missed-input" class="form-label">
+                  <span>Classes Missed So Far</span>
+                  <span class="badge badge-subtle" style="margin-left: 0.35rem; font-size: 0.7rem;">Optional</span>
+                </label>
+                <input type="number" id="subject-theory-missed-input" class="form-control" min="0" step="1" value="0" placeholder="0 if none">
+                <div class="form-help">Leave 0 if none missed yet.</div>
+                <div class="form-error" id="err-theory-missed">Attended + missed cannot exceed total semester classes.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Lab Component Inputs Group -->
+          <div class="component-form-group" id="group-subject-lab" style="display: none;">
+            <div class="component-form-header">
+              <div class="component-card-title-group">
+                <span class="badge badge-safe">Lab Component</span>
+                <span class="component-form-desc">Laboratory & practical sessions</span>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group flex-1">
+                <label for="subject-lab-total-classes-input" class="form-label">Total Semester Classes <span class="required-star">*</span></label>
+                <input type="number" id="subject-lab-total-classes-input" class="form-control" min="1" step="1" value="8" required placeholder="e.g. 8">
+                <div class="form-help">Planned lab sessions in semester.</div>
+                <div class="form-error" id="err-lab-total-classes">Total semester classes must be a positive whole number.</div>
+              </div>
+              <div class="form-group flex-1">
+                <label for="subject-lab-target-input" class="form-label">Required Target (%) <span class="required-star">*</span></label>
+                <div class="input-with-unit">
+                  <input type="number" id="subject-lab-target-input" class="form-control" min="1" max="100" step="1" value="75" required>
+                  <span class="unit-addon">%</span>
+                </div>
+                <div class="form-help">Minimum required lab attendance.</div>
+                <div class="form-error" id="err-lab-target">Target must be between 1% and 100%.</div>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group flex-1">
+                <label for="subject-lab-attended-input" class="form-label">Classes Attended So Far <span class="required-star">*</span></label>
+                <input type="number" id="subject-lab-attended-input" class="form-control" min="0" step="1" value="0" required placeholder="e.g. 6">
+                <div class="form-help">Lab sessions attended.</div>
+                <div class="form-error" id="err-lab-attended">Attended must be a non-negative whole number.</div>
+              </div>
+              <div class="form-group flex-1">
+                <label for="subject-lab-missed-input" class="form-label">
+                  <span>Classes Missed So Far</span>
+                  <span class="badge badge-subtle" style="margin-left: 0.35rem; font-size: 0.7rem;">Optional</span>
+                </label>
+                <input type="number" id="subject-lab-missed-input" class="form-control" min="0" step="1" value="0" placeholder="0 if none">
+                <div class="form-help">Leave 0 if none missed yet.</div>
+                <div class="form-error" id="err-lab-missed">Attended + missed cannot exceed total semester classes.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Preview Summary Card -->
+          <div class="subject-form-preview" id="subject-form-preview">
+            <div id="preview-calc-theory-container">
+              <div class="preview-metric-text">
+                <span id="preview-calc-percent">Theory: No classes recorded yet</span> • <span id="preview-calc-status">Safe</span>
+              </div>
+              <div class="preview-sub-text" id="preview-calc-details" style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.35rem;">
+                Held: 0 • Remaining: 40 • Safe Bunks: 10 • Min to Attend: 30
+              </div>
+            </div>
+            <div id="preview-calc-lab-container" style="display: none; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px dashed var(--border-color);">
+              <div class="preview-metric-text">
+                <span id="preview-calc-lab-percent">Lab: No classes recorded yet</span> • <span id="preview-calc-lab-status">Safe</span>
+              </div>
+              <div class="preview-sub-text" id="preview-calc-lab-details" style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.35rem;">
+                Held: 0 • Remaining: 8 • Safe Bunks: 2 • Min to Attend: 6
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="btn-cancel-subject">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-subject">Save Subject</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- 2. ADD / EDIT TIMETABLE SLOT MODAL -->
+  <dialog class="modal" id="modal-timetable-slot" aria-labelledby="modal-slot-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-slot-title">Add Timetable Class</h3>
+        <button type="button" class="btn-close-modal" id="btn-close-slot-modal" aria-label="Close dialog">&times;</button>
+      </div>
+      <form id="form-timetable-slot" novalidate>
+        <input type="hidden" id="slot-id-input" value="">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="slot-subject-select" class="form-label">Subject <span class="required-star">*</span></label>
+            <select id="slot-subject-select" class="form-select" required>
+              <!-- Populated dynamically -->
+            </select>
+            <div class="form-error" id="err-slot-subject">Please select a subject.</div>
+          </div>
+
+          <div class="form-group" id="slot-component-group" style="display: none;">
+            <label for="slot-component-select" class="form-label">Component <span class="required-star">*</span></label>
+            <select id="slot-component-select" class="form-select">
+              <option value="">-- Choose Component --</option>
+              <option value="Theory">Theory</option>
+              <option value="Lab">Lab</option>
+            </select>
+            <div class="form-error" id="err-slot-component">Please choose a component for this class.</div>
+          </div>
+
+          <div class="form-group">
+            <label for="slot-day-select" class="form-label">Day of Week <span class="required-star">*</span></label>
+            <select id="slot-day-select" class="form-select" required>
+              <option value="1">Monday</option>
+              <option value="2">Tuesday</option>
+              <option value="3">Wednesday</option>
+              <option value="4">Thursday</option>
+              <option value="5">Friday</option>
+              <option value="6">Saturday</option>
+              <option value="0">Sunday</option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group flex-1">
+              <label for="slot-start-time" class="form-label">Start Time (Optional)</label>
+              <input type="time" id="slot-start-time" class="form-control" value="09:00">
+            </div>
+            <div class="form-group flex-1">
+              <label for="slot-end-time" class="form-label">End Time (Optional)</label>
+              <input type="time" id="slot-end-time" class="form-control" value="09:40">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="slot-label-input" class="form-label">Class Label or Room (Optional)</label>
+            <input type="text" id="slot-label-input" class="form-control" placeholder="e.g. Lecture Hall 3, Lab B" maxlength="50">
+          </div>
+
+          <!-- Overlap Warning -->
+          <div class="form-warning" id="warning-slot-overlap" style="display: none; font-size: 0.82rem; color: #d97706; background-color: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); padding: 0.65rem 0.85rem; border-radius: var(--radius-md); margin-top: 0.5rem; line-height: 1.4;">
+            <!-- Dynamic overlap warning text -->
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="btn-cancel-slot">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-slot">Save Class Slot</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- 2B. READ-ONLY TIMETABLE CLASS DETAILS MODAL (Normal Mode) -->
+  <dialog class="modal" id="modal-slot-details" closedby="any" aria-labelledby="modal-slot-details-title">
+    <div class="modal-dialog modal-dialog-sm">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-slot-details-title">Class Details</h3>
+        <button type="button" class="btn-close-modal" id="btn-close-slot-details-modal" aria-label="Close dialog">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="slot-details-card" id="slot-details-content">
+          <!-- Populated dynamically with saved class fields only -->
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="btn-close-slot-details-footer" autofocus>Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 3. RECORD TOMORROW ATTENDANCE CONFIRMATION MODAL (Section 6.F) -->
+  <dialog class="modal" id="modal-record-attendance" aria-labelledby="modal-record-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-record-title">Confirm Attendance Recording</h3>
+        <button type="button" class="btn-close-modal" id="btn-close-record-modal" aria-label="Close dialog">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="confirm-callout">
+          <div class="confirm-callout-icon">📋</div>
+          <div>
+            <strong>Recording for <span id="record-confirm-date">Tomorrow</span></strong>
+          </div>
+        </div>
+
+        <div class="record-breakdown-list" id="record-breakdown-list">
+          <!-- Populated dynamically with exact deltas per subject -->
+        </div>
+
+        <div class="record-duplicate-warning" id="record-duplicate-warning" style="display: none;">
+          <div>⚠️ <strong>Duplicate Record Notice</strong></div>
+          <label style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.6rem; cursor: pointer; font-size: 0.85rem; font-weight: 500;">
+            <input type="checkbox" id="record-duplicate-confirm-cb">
+            <span>I confirm I want to record attendance for this date again</span>
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="btn-cancel-record">Cancel</button>
+        <button type="button" class="btn btn-success" id="btn-confirm-record-attendance">Confirm & Record</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 4. DELETE CONFIRMATION MODAL -->
+  <dialog class="modal" id="modal-delete-confirm" aria-labelledby="modal-delete-title">
+    <div class="modal-dialog modal-dialog-sm">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-delete-title">Confirm Delete</h3>
+        <button type="button" class="btn-close-modal" id="btn-close-delete-modal" aria-label="Close dialog">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="delete-confirm-message">Are you sure you want to delete this subject? All associated timetable entries will also be removed.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="btn-cancel-delete">Cancel</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-delete">Delete</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 5. RESET ALL DATA CONFIRMATION MODAL -->
+  <dialog class="modal" id="modal-reset-data" aria-labelledby="modal-reset-title">
+    <div class="modal-dialog modal-dialog-sm">
+      <div class="modal-header">
+        <h3 class="modal-title text-danger" id="modal-reset-title">Reset All Data</h3>
+        <button type="button" class="btn-close-modal" id="btn-close-reset-modal" aria-label="Close dialog">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>This action will completely erase all subjects, timetable slots, attendance history, and preferences from this device.</p>
+        <p><strong>This cannot be undone.</strong></p>
+        <div class="form-group">
+          <label for="reset-type-confirm" class="form-label">Type <code>RESET</code> to confirm:</label>
+          <input type="text" id="reset-type-confirm" class="form-control" placeholder="RESET" autocomplete="off">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="btn-cancel-reset">Cancel</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-reset-data" disabled>Erase Everything</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 6. CALENDAR CLASS SESSION DETAIL & ATTENDANCE MODAL -->
+  <dialog class="modal" id="modal-calendar-session" aria-labelledby="modal-session-title">
+    <div class="modal-dialog modal-dialog-sm">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 0.6rem;">
+          <h3 class="modal-title" id="modal-session-title">Class Session</h3>
+          <span class="badge badge-primary" id="modal-session-comp-badge">Theory</span>
+        </div>
+        <button type="button" class="btn-close-modal" id="btn-close-session-modal" aria-label="Close dialog">&times;</button>
+      </div>
+      <div class="modal-body">
+        <!-- Session Header Card -->
+        <div class="session-detail-card">
+          <h4 class="session-detail-subject" id="modal-session-sub-name">Subject Name</h4>
+          <div class="session-detail-meta" id="modal-session-meta">
+            <span id="modal-session-date-time">Monday, Oct 26, 2026 • 09:00 – 10:00</span>
+            <span id="modal-session-room">Room 301</span>
+          </div>
+          <div class="session-detail-status-row">
+            <span class="session-status-badge status-upcoming" id="modal-session-status-badge">Upcoming</span>
+          </div>
+        </div>
+
+        <!-- Component Attendance Summary -->
+        <div class="session-comp-summary-card">
+          <div class="session-summary-title">Component Attendance Status</div>
+          <div class="session-summary-grid">
+            <div class="session-metric-cell">
+              <span class="session-metric-val" id="modal-session-current-pct">0.0%</span>
+              <span class="session-metric-lbl">Current Attendance</span>
+            </div>
+            <div class="session-metric-cell">
+              <span class="session-metric-val" id="modal-session-counts">0 / 0</span>
+              <span class="session-metric-lbl">Attended / Held</span>
+            </div>
+            <div class="session-metric-cell">
+              <span class="session-metric-val" id="modal-session-bunks">0</span>
+              <span class="session-metric-lbl" id="modal-session-bunks-lbl">Safe Bunks Left</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Attendance Action Controls -->
+        <div class="session-actions-box">
+          <div class="session-actions-title">Update Attendance for This Date:</div>
+          <div class="session-actions-btns">
+            <button type="button" class="btn btn-safe" id="btn-session-mark-attended">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>Attended</span>
+            </button>
+            <button type="button" class="btn btn-danger" id="btn-session-mark-missed">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              <span>Missed</span>
+            </button>
+            <button type="button" class="btn btn-outline" id="btn-session-mark-unrecorded">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+              <span>Not Recorded</span>
+            </button>
+          </div>
+          <p class="session-notice-hint" id="modal-session-hint" style="display: none;"></p>
+        </div>
+
+        <!-- Date-Specific Exception & Class Cancellation (Requirement 5) -->
+        <div class="session-exception-box" style="margin-top: 1rem; padding-top: 0.85rem; border-top: 1px dashed var(--border-color);">
+          <div style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.5rem;">Date-Specific Exceptions:</div>
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <button type="button" class="btn btn-outline btn-sm" id="btn-session-cancel-date" title="Cancel this class on this date only (does not count as an absence)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+              <span>Cancel Class (This Date Only)</span>
+            </button>
+          </div>
+          <div id="session-cancel-notice" style="display: none; margin-top: 0.5rem; font-size: 0.78rem; color: #d97706;">
+            Class cancelled for this date. It will not reduce your attendance or count as missed.
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btn-close-session-footer">Done</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 7. ADD / EDIT ACADEMIC EVENT & HOLIDAY MODAL -->
+  <dialog class="modal" id="modal-academic-event" aria-labelledby="modal-event-title">
+    <div class="modal-dialog modal-dialog-sm">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-event-title">Add Academic Event / Holiday</h3>
+        <button type="button" class="btn-close-modal" id="btn-close-event-modal" aria-label="Close dialog">&times;</button>
+      </div>
+      <form id="form-academic-event" novalidate>
+        <input type="hidden" id="event-id-input" value="">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="event-title-input" class="form-label">Event Name <span class="required-star">*</span></label>
+            <input type="text" id="event-title-input" class="form-control" placeholder="e.g. Diwali, Midterm Exam, Tech Fest" maxlength="80" required>
+            <div class="form-error" id="err-event-title">Please enter an event name.</div>
+          </div>
+
+          <div class="form-group">
+            <label for="event-category-select" class="form-label">Category <span class="required-star">*</span></label>
+            <select id="event-category-select" class="form-select">
+              <option value="public_holiday">Public Holiday (Classes suspended)</option>
+              <option value="college_holiday">College Holiday (Institutional off)</option>
+              <option value="exam">Examination / Test</option>
+              <option value="academic_event">Academic Event / Workshop / Fest</option>
+              <option value="custom">Custom Note / Other</option>
+            </select>
+            <span class="form-hint" id="event-category-hint">Holidays automatically mark overlapping classes as suspended without counting as absences.</span>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group flex-1">
+              <label for="event-start-date" class="form-label">Date <span class="required-star">*</span></label>
+              <input type="date" id="event-start-date" class="form-control" required>
+              <div class="form-error" id="err-event-date">Please select a valid date.</div>
+            </div>
+            <div class="form-group flex-1">
+              <label for="event-end-date" class="form-label">End Date <span class="form-hint">(Optional)</span></label>
+              <input type="date" id="event-end-date" class="form-control">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="event-notes-input" class="form-label">Notes / Description <span class="form-hint">(Optional)</span></label>
+            <textarea id="event-notes-input" class="form-control" rows="2" placeholder="Additional details or schedule notes..." maxlength="200"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger btn-sm" id="btn-delete-event" style="display: none; margin-right: auto;">Delete</button>
+          <button type="button" class="btn btn-outline" id="btn-cancel-event">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-event">Save Event</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- 8. SEMESTER DATES SETTINGS MODAL -->
+  <dialog class="modal" id="modal-semester-settings" aria-labelledby="modal-semester-title">
+    <div class="modal-dialog modal-dialog-sm">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-semester-title">Semester Date Range</h3>
+        <button type="button" class="btn-close-modal" id="btn-close-semester-modal" aria-label="Close dialog">&times;</button>
+      </div>
+      <form id="form-semester-settings" novalidate>
+        <div class="modal-body">
+          <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1rem; line-height: 1.45;">
+            Configure your semester start and end dates. Your recurring weekly timetable template automatically applies to all teaching dates within this academic period.
+          </p>
+          <div class="form-group">
+            <label for="input-semester-start" class="form-label">Semester Start Date <span class="required-star">*</span></label>
+            <input type="date" id="input-semester-start" class="form-control" required>
+            <div class="form-error" id="err-semester-start">Please select a valid start date.</div>
+          </div>
+          <div class="form-group">
+            <label for="input-semester-end" class="form-label">Semester End Date <span class="required-star">*</span></label>
+            <input type="date" id="input-semester-end" class="form-control" required>
+            <div class="form-error" id="err-semester-end">End date must be after start date.</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="btn-cancel-semester">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-semester">Save Dates</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- ============================================== -->
+  <!-- MODAL: GUIDED 5-STEP SETUP WIZARD -->
+  <!-- ============================================== -->
+  <dialog class="modal modal-xl" id="modal-setup-wizard" aria-labelledby="setup-wizard-title">
+    <div class="modal-dialog setup-wizard-card">
+      <div class="modal-header setup-wizard-header">
+        <div class="setup-header-content">
+          <div class="setup-badge">⚡ Semester Onboarding</div>
+          <h2 class="modal-title" id="setup-wizard-title">Welcome to BunkMate</h2>
+          <p class="modal-subtitle">Configure your subjects, existing attendance, and weekly schedule in 5 quick steps.</p>
+        </div>
+        <button type="button" class="btn-close-modal" id="btn-close-setup-wizard" aria-label="Close dialog">&times;</button>
+      </div>
+
+      <!-- Stepper Header -->
+      <div class="setup-stepper" id="setup-stepper">
+        <div class="setup-step active" data-step="1">
+          <span class="step-num">1</span>
+          <span class="step-label">Add Subjects</span>
+        </div>
+        <div class="setup-step-line"></div>
+        <div class="setup-step" data-step="2">
+          <span class="step-num">2</span>
+          <span class="step-label">Attendance</span>
+        </div>
+        <div class="setup-step-line"></div>
+        <div class="setup-step" data-step="3">
+          <span class="step-num">3</span>
+          <span class="step-label">Timetable</span>
+        </div>
+        <div class="setup-step-line"></div>
+        <div class="setup-step" data-step="4">
+          <span class="step-num">4</span>
+          <span class="step-label">Semester Dates</span>
+        </div>
+        <div class="setup-step-line"></div>
+        <div class="setup-step" data-step="5">
+          <span class="step-num">5</span>
+          <span class="step-label">Complete</span>
+        </div>
+      </div>
+
+      <!-- Stepper Panels Container -->
+      <div class="modal-body setup-wizard-body">
+        <!-- STEP 1: Add Subjects -->
+        <div class="setup-panel active" id="setup-panel-1">
+          <div class="setup-panel-intro">
+            <h4>Step 1: Add Your Subjects</h4>
+            <p>Define your courses. Select whether each has Theory only, Lab only, or both Theory + Lab components.</p>
+          </div>
+
+          <form id="setup-add-subject-form" class="setup-form-inline">
+            <div class="form-row">
+              <div class="form-group flex-2">
+                <label for="setup-subject-name" class="form-label">Subject Name <span class="required-star">*</span></label>
+                <input type="text" id="setup-subject-name" class="form-control" placeholder="e.g. Mathematics IV, OS Lab" maxlength="60">
+                <div class="form-error" id="setup-err-sub-name">Please enter a unique subject name.</div>
+              </div>
+              <div class="form-group flex-1">
+                <label for="setup-subject-type" class="form-label">Structure <span class="required-star">*</span></label>
+                <select id="setup-subject-type" class="form-select">
+                  <option value="Theory">Theory Only</option>
+                  <option value="Lab">Lab Only</option>
+                  <option value="Theory + Lab">Theory + Lab</option>
+                </select>
+              </div>
+              <div class="form-group" style="width: 120px;">
+                <label for="setup-subject-target" class="form-label">Target %</label>
+                <input type="number" id="setup-subject-target" class="form-control" value="75" min="50" max="100">
+              </div>
+              <div class="form-group" style="align-self: flex-end;">
+                <button type="submit" class="btn btn-primary" id="btn-setup-add-subject">+ Add</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="setup-subjects-list" id="setup-subjects-list">
+            <!-- Dynamically populated subject cards -->
+          </div>
+          <div class="form-error" id="setup-err-step1" style="display: none; margin-top: 0.5rem;">Please add at least one subject to proceed.</div>
+        </div>
+
+        <!-- STEP 2: Configure Initial Attendance -->
+        <div class="setup-panel" id="setup-panel-2">
+          <div class="setup-panel-intro">
+            <h4>Step 2: Enter Existing Attendance</h4>
+            <p>Already started your semester? Enter your held, attended, and missed classes so far. For Theory + Lab, configure both components independently.</p>
+          </div>
+
+          <div class="setup-attendance-list" id="setup-attendance-list">
+            <!-- Dynamically rendered rows per subject and component -->
+          </div>
+          <div class="form-error" id="setup-err-step2" style="display: none; margin-top: 0.5rem;">Please ensure all values are valid and attended + missed does not exceed total classes.</div>
+        </div>
+
+        <!-- STEP 3: Configure Weekly Timetable -->
+        <div class="setup-panel" id="setup-panel-3">
+          <div class="setup-panel-intro">
+            <h4>Step 3: Build Your Weekly Timetable</h4>
+            <p>Add your recurring Monday through Saturday classes. This recurring schedule will automatically populate your entire semester calendar.</p>
+          </div>
+
+          <form id="setup-add-slot-form" class="setup-form-inline">
+            <div class="setup-slot-form-row">
+              <div class="form-group setup-slot-group-day">
+                <label for="setup-slot-day" class="form-label">Day</label>
+                <select id="setup-slot-day" class="form-select">
+                  <option value="1">Monday</option>
+                  <option value="2">Tuesday</option>
+                  <option value="3">Wednesday</option>
+                  <option value="4">Thursday</option>
+                  <option value="5">Friday</option>
+                  <option value="6">Saturday</option>
+                </select>
+              </div>
+              <div class="form-group setup-slot-group-subject">
+                <label for="setup-slot-subject" class="form-label">Subject & Component</label>
+                <select id="setup-slot-subject" class="form-select"></select>
+              </div>
+              <div class="form-group setup-slot-group-time">
+                <label for="setup-slot-start" class="form-label">Start</label>
+                <input type="time" id="setup-slot-start" class="form-control setup-time-input" value="09:00">
+              </div>
+              <div class="form-group setup-slot-group-time">
+                <label for="setup-slot-end" class="form-label">End</label>
+                <input type="time" id="setup-slot-end" class="form-control setup-time-input" value="09:40">
+              </div>
+              <div class="form-group setup-slot-group-btn">
+                <button type="submit" class="btn btn-primary" id="btn-setup-add-slot">+ Add Slot</button>
+                <button type="button" class="btn btn-outline" id="btn-setup-cancel-edit" style="display: none;">Cancel</button>
+              </div>
+            </div>
+            <div class="form-error" id="setup-slot-overlap-err" style="display: none;">Conflicting slot detected at this time on the selected day.</div>
+          </form>
+
+          <div class="setup-timetable-list" id="setup-timetable-list">
+            <!-- Grouped by day -->
+          </div>
+          <div class="form-error" id="setup-err-step3" style="display: none; margin-top: 0.5rem;">Please add at least one weekly class slot to proceed.</div>
+        </div>
+
+        <!-- STEP 4: Semester Dates -->
+        <div class="setup-panel" id="setup-panel-4">
+          <div class="setup-panel-intro">
+            <h4>Step 4: Semester Date Range</h4>
+            <p>Confirm the start and end dates of your semester. Your recurring timetable will be mapped across all dates in this window, skipping holidays and Sundays.</p>
+          </div>
+
+          <div class="card setup-dates-card" style="padding: 1.25rem;">
+            <div class="form-row">
+              <div class="form-group flex-1">
+                <label for="setup-semester-start" class="form-label">Semester Start Date <span class="required-star">*</span></label>
+                <input type="date" id="setup-semester-start" class="form-control" required>
+                <div class="form-error" id="setup-err-sem-start">Please select a valid start date.</div>
+              </div>
+              <div class="form-group flex-1">
+                <label for="setup-semester-end" class="form-label">Semester End Date <span class="required-star">*</span></label>
+                <input type="date" id="setup-semester-end" class="form-control" required>
+                <div class="form-error" id="setup-err-sem-end">End date must be after start date.</div>
+              </div>
+            </div>
+            <p class="form-help" style="margin-top: 0.5rem;">Existing public holidays and academic breaks in the calendar are automatically respected.</p>
+          </div>
+        </div>
+
+        <!-- STEP 5: Review and Complete -->
+        <div class="setup-panel" id="setup-panel-5">
+          <div class="setup-panel-intro">
+            <h4>Step 5: Review & Launch</h4>
+            <p>Verify your configuration. Once confirmed, BunkMate generates your semester-wide schedule.</p>
+          </div>
+
+          <div class="setup-review-grid" id="setup-review-content">
+            <!-- Summary card dynamically rendered -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Stepper Footer Navigation -->
+      <div class="modal-footer setup-wizard-footer">
+        <button type="button" class="btn btn-outline" id="btn-setup-back" style="display: none;">← Back</button>
+        <div style="flex: 1;"></div>
+        <button type="button" class="btn btn-primary" id="btn-setup-next">Continue to Step 2 →</button>
+        <button type="button" class="btn btn-safe" id="btn-setup-complete" style="display: none;">Complete Setup</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ============================================== -->
+  <!-- MODAL: EDIT CALENDAR DAY (Holidays & Exceptions) -->
+  <!-- ============================================== -->
+  <dialog class="modal" id="modal-edit-calendar-day" aria-labelledby="edit-day-modal-title">
+    <div class="modal-dialog modal-dialog-sm">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="edit-day-modal-title">Edit Day Schedule</h3>
+          <p class="modal-subtitle" id="edit-day-date-display">Thursday, October 22, 2026</p>
+        </div>
+        <button type="button" class="btn-close-modal" id="btn-close-edit-day" aria-label="Close dialog">&times;</button>
+      </div>
+      <div class="modal-body">
+        <!-- Safety Alert if Date has Recorded Attendance -->
+        <div class="alert alert-caution" id="edit-day-attendance-warning" style="display: none; margin-bottom: 1rem;">
+          <strong>⚠️ Recorded Attendance Detected</strong>
+        </div>
+
+        <!-- Tab Options -->
+        <div class="edit-day-tabs" style="display: flex; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem;">
+          <button type="button" class="btn btn-sm btn-primary edit-day-tab-btn active" data-tab="holiday">Mark Unexpected Holiday</button>
+          <button type="button" class="btn btn-sm btn-outline edit-day-tab-btn" data-tab="cancel-classes">Cancel Classes</button>
+          <button type="button" class="btn btn-sm btn-outline edit-day-tab-btn" data-tab="restore">Restore Normal Day</button>
+        </div>
+
+        <!-- TAB 1: Unexpected Holiday -->
+        <div class="edit-day-tab-content active" id="tab-edit-day-holiday">
+          <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+            Mark this single date as an unexpected holiday (e.g. rain holiday, festival, special campus off). All scheduled classes for this date will be suspended without counting as absences. All other weeks remain unchanged.
+          </p>
+          <div class="form-group">
+            <label for="edit-day-holiday-title" class="form-label">Holiday Title / Reason <span class="required-star">*</span></label>
+            <input type="text" id="edit-day-holiday-title" class="form-control" placeholder="e.g. Rain Holiday, College Symposium" value="Unexpected Holiday">
+          </div>
+          <div class="form-group">
+            <label for="edit-day-holiday-notes" class="form-label">Notes (Optional)</label>
+            <input type="text" id="edit-day-holiday-notes" class="form-control" placeholder="e.g. Declared by university">
+          </div>
+          <button type="button" class="btn btn-caution" id="btn-apply-unexpected-holiday" style="width: 100%; margin-top: 0.5rem;">Confirm Unexpected Holiday</button>
+        </div>
+
+        <!-- TAB 2: Cancel Specific Classes -->
+        <div class="edit-day-tab-content" id="tab-edit-day-cancel-classes" style="display: none;">
+          <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+            Cancel specific class sessions for this date only (e.g. faculty leave, guest lecture reschedule). Cancelled sessions do not count as attended or absent.
+          </p>
+          <div class="edit-day-classes-list" id="edit-day-classes-list">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- TAB 3: Restore Normal Day -->
+        <div class="edit-day-tab-content" id="tab-edit-day-restore" style="display: none;">
+          <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+            Remove holiday or cancellation exceptions and restore the standard recurring timetable for this date.
+          </p>
+          <button type="button" class="btn btn-primary" id="btn-apply-restore-day" style="width: 100%;">Restore Normal Timetable</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Main JavaScript File -->
+  <script src="script.js?v=20261219"></script>
+</body>
+</html>
