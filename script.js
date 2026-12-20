@@ -9418,6 +9418,59 @@
     // Setup Wizard Form & Button Listeners
     const formSetupSub = document.getElementById('setup-add-subject-form');
     if (formSetupSub) {
+      const segGroup = document.getElementById('setup-structure-segment');
+      const segTypeSelect = document.getElementById('setup-subject-type');
+      const syncStructureSegment = (val) => {
+        if (!segGroup) return;
+        const normalized = val === 'Theory+Lab' ? 'Theory + Lab' : (val || 'Theory');
+        segGroup.querySelectorAll('.setup-segment-btn').forEach(btn => {
+          const isMatch = btn.getAttribute('data-value') === normalized;
+          btn.classList.toggle('active', isMatch);
+          btn.setAttribute('aria-checked', isMatch ? 'true' : 'false');
+        });
+      };
+      if (segGroup && segTypeSelect) {
+        segGroup.querySelectorAll('.setup-segment-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const val = btn.getAttribute('data-value') || 'Theory';
+            segTypeSelect.value = val;
+            syncStructureSegment(val);
+            if (typeof Event === 'function' && segTypeSelect.dispatchEvent) {
+              segTypeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          });
+        });
+        segTypeSelect.addEventListener('change', () => {
+          syncStructureSegment(segTypeSelect.value);
+        });
+      }
+
+      const targetInputEl = document.getElementById('setup-subject-target');
+      const btnTargetDec = document.getElementById('btn-setup-target-dec');
+      const btnTargetInc = document.getElementById('btn-setup-target-inc');
+      const clampSetupTarget = (val) => {
+        const parsed = parseInt(val, 10);
+        if (isNaN(parsed)) return 75;
+        return Math.max(50, Math.min(100, parsed));
+      };
+      if (targetInputEl && btnTargetDec) {
+        btnTargetDec.addEventListener('click', () => {
+          const cur = clampSetupTarget(targetInputEl.value);
+          targetInputEl.value = String(Math.max(50, cur - 5));
+        });
+      }
+      if (targetInputEl && btnTargetInc) {
+        btnTargetInc.addEventListener('click', () => {
+          const cur = clampSetupTarget(targetInputEl.value);
+          targetInputEl.value = String(Math.min(100, cur + 5));
+        });
+      }
+      if (targetInputEl) {
+        targetInputEl.addEventListener('blur', () => {
+          targetInputEl.value = String(clampSetupTarget(targetInputEl.value));
+        });
+      }
+
       formSetupSub.addEventListener('submit', (e) => {
         e.preventDefault();
         const nameInp = document.getElementById('setup-subject-name');
