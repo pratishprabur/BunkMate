@@ -2143,27 +2143,42 @@
             <p>Define your courses. Select whether each has Theory only, Lab only, or both Theory + Lab components.</p>
           </div>
 
-          <form id="setup-add-subject-form" class="setup-form-inline">
-            <div class="form-row">
-              <div class="form-group flex-2">
-                <label for="setup-subject-name" class="form-label">Subject Name <span class="required-star">*</span></label>
-                <input type="text" id="setup-subject-name" class="form-control" placeholder="e.g. Mathematics IV, OS Lab" maxlength="60">
-                <div class="form-error" id="setup-err-sub-name">Please enter a unique subject name.</div>
+          <form id="setup-add-subject-form" class="setup-form-inline setup-step1-form">
+            <div class="form-group setup-step1-field">
+              <label for="setup-subject-name" class="form-label">Subject Name <span class="required-star">*</span></label>
+              <input type="text" id="setup-subject-name" class="form-control" placeholder="e.g., Mathematics IV, OS Lab" maxlength="60">
+              <div class="form-error" id="setup-err-sub-name">Please enter a unique subject name.</div>
+            </div>
+
+            <div class="form-group setup-step1-field">
+              <label for="setup-subject-type" class="form-label">Class Structure <span class="required-star">*</span></label>
+              <div class="setup-structure-segment" id="setup-structure-segment" role="radiogroup" aria-label="Class Structure">
+                <button type="button" class="setup-segment-btn active" data-value="Theory" role="radio" aria-checked="true">Theory</button>
+                <button type="button" class="setup-segment-btn" data-value="Lab" role="radio" aria-checked="false">Lab</button>
+                <button type="button" class="setup-segment-btn" data-value="Theory + Lab" role="radio" aria-checked="false">Theory + Lab</button>
               </div>
-              <div class="form-group flex-1">
-                <label for="setup-subject-type" class="form-label">Structure <span class="required-star">*</span></label>
-                <select id="setup-subject-type" class="form-select">
-                  <option value="Theory">Theory Only</option>
-                  <option value="Lab">Lab Only</option>
-                  <option value="Theory + Lab">Theory + Lab</option>
-                </select>
-              </div>
-              <div class="form-group" style="width: 120px;">
+              <select id="setup-subject-type" class="form-select setup-visually-hidden" tabindex="-1" aria-hidden="true">
+                <option value="Theory">Theory Only</option>
+                <option value="Lab">Lab Only</option>
+                <option value="Theory + Lab">Theory + Lab</option>
+              </select>
+            </div>
+
+            <div class="setup-step1-bottom-row">
+              <div class="form-group setup-step1-target-group">
                 <label for="setup-subject-target" class="form-label">Target %</label>
-                <input type="number" id="setup-subject-target" class="form-control" value="75" min="50" max="100">
+                <div class="setup-target-stepper">
+                  <button type="button" class="setup-target-step-btn" id="btn-setup-target-dec" aria-label="Decrease target percentage">&minus;</button>
+                  <div class="setup-target-value-wrap">
+                    <input type="number" id="setup-subject-target" class="setup-target-input" value="75" min="50" max="100" inputmode="numeric">
+                    <span class="setup-target-suffix" aria-hidden="true">%</span>
+                  </div>
+                  <button type="button" class="setup-target-step-btn" id="btn-setup-target-inc" aria-label="Increase target percentage">+</button>
+                </div>
               </div>
-              <div class="form-group" style="align-self: flex-end;">
-                <button type="submit" class="btn btn-primary" id="btn-setup-add-subject">+ Add</button>
+
+              <div class="form-group setup-step1-submit-group">
+                <button type="submit" class="btn btn-primary setup-step1-add-btn" id="btn-setup-add-subject">+ Add Subject</button>
               </div>
             </div>
           </form>
