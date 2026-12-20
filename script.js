@@ -2837,7 +2837,7 @@
 
       // Status filter
       if (statusVal !== 'all') {
-        if (statusVal === 'safe' && parentStats.overallStatus !== 'safe') return false;
+        if (statusVal === 'safe' && parentStats.overallStatus === 'danger') return false;
         if (statusVal === 'caution' && parentStats.overallStatus !== 'caution') return false;
         if (statusVal === 'danger' && parentStats.overallStatus !== 'danger') return false;
       }
@@ -2878,6 +2878,26 @@
         }
         return 0;
       });
+    }
+
+    // Sync segmented status bar & filter toggle indicator
+    const segBar = document.getElementById('subjects-segment-bar');
+    if (segBar && segBar.querySelectorAll) {
+      segBar.querySelectorAll('.subjects-seg-btn').forEach(btn => {
+        const isActive = btn.getAttribute('data-status') === statusVal;
+        if (btn.classList) btn.classList.toggle('active', isActive);
+        if (btn.setAttribute) btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+    }
+    const filterActiveDot = document.getElementById('subjects-filter-active-dot');
+    const filterResetBtn = document.getElementById('btn-subjects-filter-reset');
+    const sortFilterEl = document.getElementById('filter-subject-sort');
+    const hasExtraFilters = typeVal !== 'all' || (sortFilterEl ? sortFilterEl.value !== 'default' : false);
+    if (filterActiveDot && filterActiveDot.classList) {
+      filterActiveDot.classList.toggle('visible', hasExtraFilters);
+    }
+    if (filterResetBtn) {
+      filterResetBtn.hidden = !hasExtraFilters;
     }
 
     if (filtered.length === 0) {
@@ -2961,11 +2981,161 @@
   }
 
   /**
+   * Compact single-line status message for Subjects cards
+   */
+  function getCompactSubjectStatusMeta(stats, targetPercent) {
+    if (!stats.hasClassesHeld) {
+      return { text: 'No classes yet', toneClass: 'is-muted', color: 'var(--text-muted)' };
+    }
+    if (stats.status === 'danger') {
+      return {
+        text: stats.unrecoverable
+          ? `Max ${stats.finalIfAllRemainingAttended.toFixed(1)}% possible`
+          : `Need ${stats.recoveryConsecutiveClasses} ${stats.recoveryConsecutiveClasses === 1 ? 'class' : 'classes'} for ${targetPercent}%`,
+        toneClass: 'is-danger',
+        color: 'var(--color-danger)'
+      };
+    }
+    if (stats.status === 'caution') {
+      return {
+        text: stats.safeBunks > 0
+          ? `Can skip ${stats.safeBunks} ${stats.safeBunks === 1 ? 'class' : 'classes'}`
+          : `On target (${targetPercent}%+)`,
+        toneClass: 'is-caution',
+        color: 'var(--color-caution)'
+      };
+    }
+    return {
+      text: stats.safeBunks > 0
+        ? `Can skip ${stats.safeBunks} ${stats.safeBunks === 1 ? 'class' : 'classes'}`
+        : `On target (${targetPercent}%+)`,
+      toneClass: 'is-safe',
+      color: 'var(--color-safe)'
+    };
+  }
+
+  /**
+   * Compact subject card HTML for the Subjects section (isDashboardView=false).
+   * Retains Edit & Delete only (marking stays centralized in Quick Attendance).
+   */
+  function createCompactSubjectCardHtml(sub) {
+    const parentStats = calculateParentSubjectStats(sub);
+    const normalizedType = String(sub.type || '').replace(/\s+/g, '');
+    const isTheoryAndLab = (normalizedType === 'Theory+Lab' || (Array.isArray(sub.components) && sub.components.length > 1)) && Array.isArray(sub.components) && sub.components.length > 1;
+    const statusClass = parentStats.overallStatus === 'danger'
+      ? 'is-danger'
+      : (parentStats.overallStatus === 'caution' ? 'is-caution' : '');
+
+    const editIconSvg = `
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 20h9"/>
+        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+      </svg>`;
+    const deleteIconSvg = `
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="3 6 5 6 21 6"/>
+        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+      </svg>`;
+
+    const buildRing = (stats, targetPercent, sizeClass = '') => {
+      const rounded = Math.min(100, Math.max(0, Math.round(stats.percentage)));
+      const meta = getCompactSubjectStatusMeta(stats, targetPercent);
+      return `
+        <div class="circular-indicator-wrap sub-compact-ring ${sizeClass}" title="${stats.formattedPercentage} Attendance (Target: ${targetPercent}%)">
+          <svg class="circular-indicator-svg" viewBox="0 0 36 36">
+            <path class="circular-indicator-track" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke-width="3.6" />
+            <path class="circular-indicator-fill" stroke-dasharray="${rounded}, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="${meta.color}" stroke-width="3.6" stroke-linecap="round" />
+          </svg>
+          <span class="circular-indicator-text">${rounded}%</span>
+        </div>`;
+    };
+
+    if (isTheoryAndLab) {
+      const compRowsHtml = sub.components.map(comp => {
+        const stats = calculateSubjectStats(comp);
+        const targetPercent = comp.requiredPercentage || 75;
+        const meta = getCompactSubjectStatusMeta(stats, targetPercent);
+        return `
+          <div class="sub-compact-comp-row" data-component-id="${escapeHtml(comp.id)}">
+            <div class="sub-compact-comp-info">
+              <div class="sub-compact-comp-top">
+                <span class="sub-compact-pill ${comp.type === 'Lab' ? 'pill-lab' : 'pill-theory'}">${escapeHtml(comp.type)}</span>
+                <span class="sub-compact-target">Target ${targetPercent}%</span>
+              </div>
+              <div class="sub-compact-meta-line">
+                <strong class="sub-compact-ratio">${stats.attended}/${stats.held}</strong>
+                <span class="sub-compact-sep">&bull;</span>
+                <span class="sub-compact-status ${meta.toneClass}">${escapeHtml(meta.text)}</span>
+              </div>
+            </div>
+            ${buildRing(stats, targetPercent, 'sub-compact-ring-sm')}
+          </div>`;
+      }).join('');
+
+      return `
+        <div class="subject-card sub-compact-card sub-compact-multi ${statusClass}" data-subject-id="${escapeHtml(sub.id)}">
+          <div class="sub-compact-multi-header">
+            <div class="sub-compact-title-row">
+              <h4 class="sub-compact-name" title="${escapeHtml(sub.name)}">${escapeHtml(sub.name)}</h4>
+              <span class="sub-compact-pill">Theory + Lab</span>
+            </div>
+            <div class="card-action-icons">
+              <button type="button" class="btn-icon-subtle" data-action="edit-subject" data-id="${escapeHtml(sub.id)}" title="Edit Subject" aria-label="Edit Subject">${editIconSvg}</button>
+              <button type="button" class="btn-icon-subtle btn-icon-danger" data-action="delete-subject" data-id="${escapeHtml(sub.id)}" title="Delete Subject" aria-label="Delete Subject">${deleteIconSvg}</button>
+            </div>
+          </div>
+          <div class="sub-compact-comp-list">
+            ${compRowsHtml}
+          </div>
+        </div>`;
+    }
+
+    const singleComp = (sub.components && sub.components[0]) || {
+      id: sub.id,
+      type: sub.type || 'Theory',
+      totalClasses: 40,
+      attended: 0,
+      missed: 0,
+      requiredPercentage: 75
+    };
+    const stats = calculateSubjectStats(singleComp);
+    const targetPercent = singleComp.requiredPercentage || 75;
+    const meta = getCompactSubjectStatusMeta(stats, targetPercent);
+    const compTypeLabel = singleComp.type || sub.type || 'Theory';
+
+    return `
+      <div class="subject-card sub-compact-card sub-compact-single ${statusClass}" data-subject-id="${escapeHtml(sub.id)}">
+        <div class="sub-compact-main">
+          <div class="sub-compact-info">
+            <div class="sub-compact-title-row">
+              <h4 class="sub-compact-name" title="${escapeHtml(sub.name)}">${escapeHtml(sub.name)}</h4>
+              <span class="sub-compact-pill ${compTypeLabel === 'Lab' ? 'pill-lab' : 'pill-theory'}">${escapeHtml(compTypeLabel)}</span>
+            </div>
+            <div class="sub-compact-meta-line">
+              <strong class="sub-compact-ratio">${stats.attended}/${stats.held}</strong>
+              <span class="sub-compact-sep">&bull;</span>
+              <span class="sub-compact-status ${meta.toneClass}">${escapeHtml(meta.text)}</span>
+            </div>
+            <div class="sub-compact-actions-row">
+              <button type="button" class="sub-compact-action-btn" data-action="edit-subject" data-id="${escapeHtml(sub.id)}" title="Edit Subject" aria-label="Edit Subject">${editIconSvg}<span>Edit</span></button>
+              <button type="button" class="sub-compact-action-btn is-danger" data-action="delete-subject" data-id="${escapeHtml(sub.id)}" title="Delete Subject" aria-label="Delete Subject">${deleteIconSvg}<span>Delete</span></button>
+              <span class="sub-compact-target">Target ${targetPercent}%</span>
+            </div>
+          </div>
+          ${buildRing(stats, targetPercent)}
+        </div>
+      </div>`;
+  }
+
+  /**
    * Create HTML for a subject card under the total-semester-classes model.
    * Dashboard Overview cards (isDashboardView=true) are purely informational (no + Attended/+ Missed/Edit/Delete controls).
-   * Manage All cards (isDashboardView=false) retain Edit and Delete management controls while omitting attendance steppers.
+   * Manage All cards (isDashboardView=false) use the compact layout with Edit and Delete only (marking stays in Quick Attendance).
    */
   function createSubjectCardHtml(sub, isDashboardView = true) {
+    if (!isDashboardView) {
+      return createCompactSubjectCardHtml(sub);
+    }
     const parentStats = calculateParentSubjectStats(sub);
     const normalizedType = String(sub.type || '').replace(/\s+/g, '');
     const isTheoryAndLab = (normalizedType === 'Theory+Lab' || (Array.isArray(sub.components) && sub.components.length > 1)) && Array.isArray(sub.components) && sub.components.length > 1;
@@ -8856,10 +9026,11 @@
     const btnQuickAdd = document.getElementById('btn-quick-add-subject');
     const btnDashAdd = document.getElementById('btn-dash-add-subject');
     const btnFullAdd = document.getElementById('btn-open-add-subject-modal');
+    const btnFabAdd = document.getElementById('btn-fab-add-subject');
     const btnEmptyAdd = document.getElementById('btn-empty-add-subject');
     const btnSetupAdd = document.getElementById('btn-setup-mode-add-subject');
 
-    [btnQuickAdd, btnDashAdd, btnFullAdd, btnEmptyAdd, btnSetupAdd].forEach(btn => {
+    [btnQuickAdd, btnDashAdd, btnFullAdd, btnFabAdd, btnEmptyAdd, btnSetupAdd].forEach(btn => {
       if (btn) btn.addEventListener('click', openAddSubjectModal);
     });
 
@@ -8905,6 +9076,36 @@
     if (statusFilter) statusFilter.addEventListener('change', renderFullSubjects);
     if (typeFilter) typeFilter.addEventListener('change', renderFullSubjects);
     if (sortFilter) sortFilter.addEventListener('change', renderFullSubjects);
+
+    const subjectsSegBar = document.getElementById('subjects-segment-bar');
+    if (subjectsSegBar && statusFilter) {
+      subjectsSegBar.querySelectorAll('.subjects-seg-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          statusFilter.value = btn.getAttribute('data-status') || 'all';
+          renderFullSubjects();
+        });
+      });
+    }
+
+    const btnSubjectsFilterToggle = document.getElementById('btn-subjects-filter-toggle');
+    const subjectsFilterDrawer = document.getElementById('subjects-filter-drawer');
+    if (btnSubjectsFilterToggle && subjectsFilterDrawer) {
+      btnSubjectsFilterToggle.addEventListener('click', () => {
+        const willOpen = Boolean(subjectsFilterDrawer.hidden);
+        subjectsFilterDrawer.hidden = !willOpen;
+        btnSubjectsFilterToggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        if (btnSubjectsFilterToggle.classList) btnSubjectsFilterToggle.classList.toggle('is-open', willOpen);
+      });
+    }
+
+    const btnSubjectsFilterReset = document.getElementById('btn-subjects-filter-reset');
+    if (btnSubjectsFilterReset) {
+      btnSubjectsFilterReset.addEventListener('click', () => {
+        if (typeFilter) typeFilter.value = 'all';
+        if (sortFilter) sortFilter.value = 'default';
+        renderFullSubjects();
+      });
+    }
 
     // Timetable days navigation tabs
     document.querySelectorAll('.day-tab').forEach(tab => {
