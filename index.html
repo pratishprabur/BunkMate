@@ -149,6 +149,26 @@
         </div>
 
         <div class="topbar-right">
+          <!-- Compact Timetable Actions (Mobile <= 768px, Timetable/Calendar view only) -->
+          <div class="topbar-tt-actions" id="topbar-tt-actions" aria-label="Timetable quick actions">
+            <button type="button" class="topbar-tt-icon-btn" id="btn-tt-topbar-semester" aria-label="Semester Dates" title="Semester Dates">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                <line x1="16" y1="2" x2="16" y2="6"/>
+                <line x1="8" y1="2" x2="8" y2="6"/>
+                <line x1="3" y1="10" x2="21" y2="10"/>
+              </svg>
+            </button>
+            <button type="button" class="topbar-tt-icon-btn" id="btn-tt-topbar-edit" aria-label="Edit Timetable" title="Edit Timetable">
+              <svg class="icon-tt-pencil" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
+              </svg>
+              <svg class="icon-tt-done" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+            </button>
+          </div>
+
           <!-- Notification Centre -->
           <div class="notification-center" id="notification-center">
             <button type="button" class="notification-btn" id="btn-toggle-notifications" aria-label="Notifications" aria-expanded="false" aria-haspopup="true" title="Notifications">
@@ -197,6 +217,48 @@
               <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
             </svg>
           </button>
+
+          <!-- Timetable Overflow Menu (Mobile <= 768px, Timetable/Calendar view only) -->
+          <div class="topbar-tt-more-wrap" id="topbar-tt-more-wrap">
+            <button type="button" class="topbar-tt-icon-btn" id="btn-tt-topbar-more" aria-label="More timetable actions" aria-expanded="false" aria-haspopup="menu" title="More actions">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                <circle cx="12" cy="5" r="1.2" fill="currentColor"/>
+                <circle cx="12" cy="12" r="1.2" fill="currentColor"/>
+                <circle cx="12" cy="19" r="1.2" fill="currentColor"/>
+              </svg>
+            </button>
+            <div class="topbar-tt-menu" id="topbar-tt-menu" role="menu" hidden>
+              <button type="button" class="topbar-tt-menu-item" id="btn-tt-menu-add-slot" role="menuitem">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                  <line x1="12" y1="5" x2="12" y2="19"/>
+                  <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                <span>Add Class Slot</span>
+              </button>
+              <button type="button" class="topbar-tt-menu-item" id="btn-tt-menu-add-event" role="menuitem">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                  <line x1="16" y1="2" x2="16" y2="6"/>
+                  <line x1="8" y1="2" x2="8" y2="6"/>
+                  <line x1="3" y1="10" x2="21" y2="10"/>
+                </svg>
+                <span>Add Holiday / Event</span>
+              </button>
+              <button type="button" class="topbar-tt-menu-item is-safe" id="btn-tt-menu-finalize" role="menuitem">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+                <span>Finalize Timetable</span>
+              </button>
+              <button type="button" class="topbar-tt-menu-item" id="btn-tt-menu-theme" role="menuitem">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4"/>
+                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+                </svg>
+                <span id="label-tt-menu-theme">Toggle Theme</span>
+              </button>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -938,7 +1000,7 @@
                   <line x1="8" y1="2" x2="8" y2="6"/>
                   <line x1="3" y1="10" x2="21" y2="10"/>
                 </svg>
-                <span>Academic Calendar & History</span>
+                <span>Calendar &amp; History</span>
               </button>
             </div>
             <div class="timetable-subview-info" id="timetable-subview-summary">
@@ -976,6 +1038,18 @@
                   <span>Finalize Timetable</span>
                 </button>
               </div>
+            </div>
+
+            <!-- Mobile Edit Mode Action Bar (shown only while editing on mobile) -->
+            <div class="timetable-mobile-edit-bar" id="timetable-mobile-edit-bar" hidden>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-tt-mob-add-slot">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <line x1="12" y1="5" x2="12" y2="19"/>
+                  <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                <span>Add Class Slot</span>
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-tt-mob-done-edit">Done Editing</button>
             </div>
 
             <!-- Mobile Day Selector Tabs (Mon - Sat / Sun) -->
@@ -1428,7 +1502,49 @@
               </div>
             </div>
 
-            <!-- 3. Academic Configuration Card -->
+            <!-- 3. Class Reminders Card (Option C: Local Notifications) -->
+            <div class="card">
+              <div class="card-header">
+                <div class="flex-align-center gap-xs">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-primary"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                  <h4 class="card-title">Class Reminders</h4>
+                </div>
+                <span class="badge badge-subtle" id="notif-permission-badge">Not Set</span>
+              </div>
+              <div class="card-body">
+                <div class="reminder-toggle-row">
+                  <div class="reminder-toggle-info">
+                    <label for="setting-class-reminders-toggle" class="form-label" style="margin-bottom: 0.2rem; cursor: pointer;">15-Minute Class Alerts</label>
+                    <div class="form-help" id="notif-reminder-help">Notifies you 15 minutes before each class with subject, time, and venue while BunkMate is open or active in the background.</div>
+                  </div>
+                  <label class="reminder-switch" aria-label="Enable 15-minute class reminders">
+                    <input type="checkbox" id="setting-class-reminders-toggle">
+                    <span class="reminder-switch-slider" aria-hidden="true"></span>
+                  </label>
+                </div>
+
+                <div class="reminder-status-note" id="notif-permission-note" hidden></div>
+
+                <div class="reminder-actions-row">
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-request-notif-permission">Enable Notifications</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-send-test-reminder" hidden>Send Test Notification</button>
+                </div>
+
+                <div class="reminder-export-section">
+                  <div class="reminder-export-title">Google Calendar Backup (.ics)</div>
+                  <div class="form-help">Export your weekly timetable with 15-minute alarms for reliable alerts even when BunkMate is closed. Import into a dedicated calendar for clean updates.</div>
+                  <div class="reminder-actions-row" style="margin-top: 0.7rem;">
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-export-ics">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                      <span>Export to Google Calendar (.ics)</span>
+                    </button>
+                  </div>
+                  <div class="reminder-export-status" id="ics-export-status" hidden></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. Academic Configuration Card -->
             <div class="card">
               <div class="card-header">
                 <div class="flex-align-center gap-xs">
@@ -2229,6 +2345,13 @@
           <div class="setup-attendance-list" id="setup-attendance-list">
             <!-- Dynamically rendered rows per subject and component -->
           </div>
+          <label class="setup-includes-today-wrap" id="setup-includes-today-wrap" hidden>
+            <input type="checkbox" id="setup-includes-today-completed" checked>
+            <span class="setup-includes-today-text">
+              <strong>My counts already include today's completed classes</strong>
+              <span class="setup-includes-today-help">Today's already-ended classes won't be asked again. Ongoing and upcoming classes stay trackable.</span>
+            </span>
+          </label>
           <div class="form-error" id="setup-err-step2" style="display: none; margin-top: 0.5rem;">Please ensure all values are valid and attended + missed does not exceed total classes.</div>
         </div>
 
