@@ -25,7 +25,8 @@
     SEMESTER_SETTINGS: 'bunkmate_semester_settings',
     SETUP_COMPLETED: 'bunkmate_setup_completed',
     APP_MODE: 'bunkmate_app_mode',
-    SIDEBAR_STATE: 'bunkmate_sidebar_state'
+    SIDEBAR_STATE: 'bunkmate_sidebar_state',
+    SENT_REMINDERS: 'bunkmate_sent_reminders'
   };
 
   const SIDEBAR_STATES = {
@@ -42,7 +43,10 @@
   const DEFAULT_SETTINGS = {
     cautionMargin: 2.0,
     defaultTarget: 75,
-    theme: 'dark'
+    theme: 'dark',
+    classRemindersEnabled: false,
+    classReminderMinutes: 15,
+    icsExportSequence: 0
   };
 
   const AppState = {
@@ -86,7 +90,8 @@
       showEvents: true
     },
     activeSessionData: null,
-    activeEditEventId: null
+    activeEditEventId: null,
+    sentReminderKeys: new Set()
   };
 
   /**
@@ -116,7 +121,8 @@
       missed: validMissed,
       conducted: held,
       requiredPercentage: Math.min(100, Math.max(1, Number(c.requiredPercentage) || 75)),
-      ...(c.trackingStartDate ? { trackingStartDate: String(c.trackingStartDate) } : {})
+      ...(c.trackingStartDate ? { trackingStartDate: String(c.trackingStartDate) } : {}),
+      ...(c.trackingStartEndTime ? { trackingStartEndTime: String(c.trackingStartEndTime) } : {})
     };
   }
 
@@ -225,7 +231,7 @@
         dayOfWeek: slot.dayOfWeek !== undefined ? Number(slot.dayOfWeek) : 1,
         startTime: slot.startTime || '09:00',
         endTime: slot.endTime || '10:00',
-        label: slot.label || '',
+        label: slot.label || slot.venue || slot.room || '',
         ...(slot.effectiveFrom ? { effectiveFrom: String(slot.effectiveFrom) } : {}),
         ...(slot.venue ? { venue: String(slot.venue) } : {}),
         ...(slot.room ? { room: String(slot.room) } : {})
@@ -437,6 +443,23 @@
     } catch (e) {
       AppState.sidebarState = SIDEBAR_STATES.EXPANDED;
     }
+
+    try {
+      const storedReminders = localStorage.getItem(STORAGE_KEYS.SENT_REMINDERS);
+      const todayKey = formatDateKey(new Date());
+      if (storedReminders) {
+        const parsed = JSON.parse(storedReminders);
+        const pruned = pruneSentReminderKeys(parsed, todayKey);
+        AppState.sentReminderKeys = new Set(pruned);
+        if (!Array.isArray(parsed) || pruned.length !== parsed.length) {
+          localStorage.setItem(STORAGE_KEYS.SENT_REMINDERS, JSON.stringify(pruned));
+        }
+      } else {
+        AppState.sentReminderKeys = new Set();
+      }
+    } catch (e) {
+      AppState.sentReminderKeys = new Set();
+    }
   }
 
   /**
@@ -507,6 +530,7 @@
       } else {
         localStorage.removeItem(STORAGE_KEYS.SEMESTER_SETTINGS);
       }
+      saveSentReminderKeys();
 
       // Trigger sync pulse
       const syncText = document.getElementById('sync-status-text');
@@ -639,6 +663,12 @@
       effectiveStartDate = todayKey;
     }
 
+    const trackingStartEndTime = (
+      comp.trackingStartDate &&
+      comp.trackingStartEndTime &&
+      effectiveStartDate === comp.trackingStartDate
+    ) ? String(comp.trackingStartEndTime).trim() : null;
+
     return {
       componentId: comp.id,
       plannedTotal,
@@ -650,8 +680,27 @@
       bulkPriorTotal,
       completedCount,
       remainingUnheld,
-      effectiveStartDate
+      effectiveStartDate,
+      trackingStartEndTime
     };
+  }
+
+  /**
+   * Check whether a scheduled slot falls before a component's tracking cutoff
+   * (either on an earlier date or on trackingStartDate with endTime <= trackingStartEndTime).
+   */
+  function isSlotBeforeTrackingCutoff(dateKey, slot, budget) {
+    if (!budget || !budget.effectiveStartDate) return false;
+    if (dateKey < budget.effectiveStartDate) return true;
+    if (dateKey === budget.effectiveStartDate && budget.trackingStartEndTime) {
+      const slotEnd = slot && (slot.endTime || slot.startTime)
+        ? String(slot.endTime || slot.startTime).trim()
+        : '';
+      if (slotEnd && parseTimeToMinutes(slotEnd) <= parseTimeToMinutes(budget.trackingStartEndTime)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -751,7 +800,7 @@
         for (const slot of daySlots) {
           if (slot.effectiveFrom && dateKey < slot.effectiveFrom) continue;
           const budget = componentBudgets.get(slot.componentId);
-          if (!budget || dateKey < budget.effectiveStartDate) continue;
+          if (!budget || isSlotBeforeTrackingCutoff(dateKey, slot, budget)) continue;
 
           const sessionKey = `${dateKey}_${slot.id}`;
           const recorded = sessionsMap[sessionKey];
@@ -905,7 +954,7 @@
 
         if (plan.knownComponentIds.has(s.componentId)) {
           const budget = plan.componentBudgets.get(s.componentId);
-          if (!budget || budget.remainingUnheld <= 0 || dateKey < budget.effectiveStartDate) {
+          if (!budget || budget.remainingUnheld <= 0 || isSlotBeforeTrackingCutoff(dateKey, s, budget)) {
             return false;
           }
           if (holidayInfo.isHoliday || (recorded && recorded.status === 'holiday')) {
@@ -942,7 +991,7 @@
         componentType: slot.componentType || (component ? component.type : 'Theory'),
         startTime: slot.startTime || '',
         endTime: slot.endTime || '',
-        label: slot.label || '',
+        label: slot.label || slot.venue || slot.room || '',
         status,
         recorded,
         subject,
@@ -1082,6 +1131,24 @@
       }));
   }
 
+  const TODAY_MARKED_HIDE_DELAY_MS = 15 * 60 * 1000;
+
+  function getSessionMarkedTimestampMs(record) {
+    if (!record || (record.status !== 'attended' && record.status !== 'missed')) return null;
+    const raw = record.markedAt || record.updatedAt;
+    if (!raw) return null;
+    const ts = typeof raw === 'number' ? raw : Date.parse(raw);
+    return Number.isFinite(ts) ? ts : null;
+  }
+
+  function isTodayScheduleCardHidden(record, referenceNow = new Date()) {
+    if (!record || (record.status !== 'attended' && record.status !== 'missed')) return false;
+    const markedMs = getSessionMarkedTimestampMs(record);
+    if (markedMs === null) return false;
+    const nowMs = (referenceNow instanceof Date ? referenceNow : new Date()).getTime();
+    return (nowMs - markedMs) >= TODAY_MARKED_HIDE_DELAY_MS;
+  }
+
   /**
    * Record or update session-level attendance from the calendar
    */
@@ -1146,7 +1213,8 @@
     if (newStatus === 'not_recorded' && !note) {
       delete AppState.calendarSessions[sessionKey];
     } else {
-      AppState.calendarSessions[sessionKey] = {
+      const nowIso = new Date().toISOString();
+      const nextRecord = {
         id: existingRecord ? existingRecord.id : generateId(),
         sessionKey,
         date: dateKey,
@@ -1156,8 +1224,12 @@
         componentType: component ? component.type : 'Theory',
         status: newStatus,
         note: note || (existingRecord ? existingRecord.note : ''),
-        updatedAt: new Date().toISOString()
+        updatedAt: nowIso
       };
+      if (newStatus === 'attended' || newStatus === 'missed') {
+        nextRecord.markedAt = nowIso;
+      }
+      AppState.calendarSessions[sessionKey] = nextRecord;
     }
 
     const compLabel = (subject && subject.components && subject.components.length > 1)
@@ -1289,9 +1361,11 @@
    * Anchor trackingStartDate on components that begin mid-semester with bulk prior counts
    * so historical slots before tracking started are never fabricated.
    */
-  function applyMidSemesterTrackingDates(subjects, semStart, referenceNow = new Date(), sessionsMap = null) {
+  function applyMidSemesterTrackingDates(subjects, semStart, referenceNow = new Date(), sessionsMap = null, options = {}) {
     const nowObj = referenceNow instanceof Date ? referenceNow : new Date();
     const todayKey = formatDateKey(nowObj);
+    const currentHHMM = `${pad2(nowObj.getHours())}:${pad2(nowObj.getMinutes())}`;
+    const includesTodayCompleted = Boolean(options && options.includesTodayCompleted);
     const sessions = (sessionsMap && typeof sessionsMap === 'object') ? sessionsMap : (AppState.calendarSessions || {});
     const datedByComp = new Map();
     Object.values(sessions).forEach(sess => {
@@ -1305,8 +1379,13 @@
         const datedCompleted = datedByComp.get(comp.id) || 0;
         const compCompleted = (Number(comp.attended) || 0) + (Number(comp.missed) || 0);
         const bulkPrior = Math.max(0, compCompleted - datedCompleted);
-        if (bulkPrior > 0 && semStart && todayKey > semStart) {
-          comp.trackingStartDate = todayKey;
+        if (bulkPrior > 0 && semStart) {
+          if (includesTodayCompleted && todayKey >= semStart) {
+            comp.trackingStartDate = todayKey;
+            comp.trackingStartEndTime = currentHHMM;
+          } else if (todayKey > semStart) {
+            comp.trackingStartDate = todayKey;
+          }
         }
       });
     });
@@ -2193,6 +2272,11 @@
       ...s,
       id: s.slotId
     }));
+    const visibleTodaySlots = scheduledToday.filter((slot) => {
+      const sessionKey = `${todayDateKey}_${slot.id}`;
+      const recorded = AppState.calendarSessions[sessionKey] || null;
+      return !isTodayScheduleCardHidden(recorded, today);
+    });
 
     if (countBadgeEl) {
       if (holidayInfo.isHoliday) {
@@ -2221,8 +2305,16 @@
             <p>Enjoy the silence or catch up on coursework.</p>
           </div>
         `;
+      } else if (visibleTodaySlots.length === 0) {
+        scheduleListEl.innerHTML = `
+          <div class="empty-state-today">
+            <span class="empty-today-emoji">✅</span>
+            <h4>All caught up for today!</h4>
+            <p>${scheduledToday.length} ${scheduledToday.length === 1 ? 'class' : 'classes'} recorded. View history in Quick Attendance or Calendar.</p>
+          </div>
+        `;
       } else {
-        scheduleListEl.innerHTML = scheduledToday.map((slot) => {
+        scheduleListEl.innerHTML = visibleTodaySlots.map((slot) => {
           const sessionKey = `${todayDateKey}_${slot.id}`;
           const recorded = AppState.calendarSessions[sessionKey] || null;
           const status = slot.status || resolveSessionTimingStatus(todayDateKey, slot, recorded, today);
@@ -2230,72 +2322,99 @@
           const subName = subject ? subject.name : 'Unknown Subject';
           const compType = slot.componentType || (component ? component.type : 'Theory');
 
+          const isAttended = status === 'attended';
+          const isMissed = status === 'missed';
+          const isInProgress = status === 'in_progress';
+          const isUpcoming = status === 'upcoming';
+          const cardStateClass = isAttended
+            ? 'is-attended'
+            : (isMissed ? 'is-absent' : (isInProgress ? 'is-in-progress' : (isUpcoming ? 'is-upcoming' : '')));
+          const statusDotHtml = isAttended
+            ? `<span class="att-status-dot is-attended" aria-label="Attended"></span>`
+            : (isMissed
+              ? `<span class="att-status-dot is-absent" aria-label="Absent"></span>`
+              : (isInProgress
+                ? `<span class="att-status-dot is-in-progress" aria-label="In Progress"></span>`
+                : (isUpcoming ? `<span class="att-status-dot is-upcoming" aria-label="Upcoming"></span>` : '')));
+          const undoBtnHtml = (isAttended || isMissed) ? `
+            <button type="button" class="att-undo-pill" data-action="today-undo-att" data-session-key="${escapeHtml(sessionKey)}" data-slot-id="${escapeHtml(slot.id)}" data-sub-id="${escapeHtml(slot.subjectId)}" data-comp-id="${escapeHtml(slot.componentId)}" title="Undo attendance marking">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+              <span>Undo</span>
+            </button>
+          ` : '';
+          const checkSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
+          const crossSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+          const clockSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
+
           let actionsHtml = '';
+          let headerStatusHtml = '';
           if (status === 'cancelled') {
-            actionsHtml = `<span class="badge badge-caution">Cancelled</span>`;
+            headerStatusHtml = `<span class="badge badge-caution">Cancelled</span>`;
           } else if (status === 'holiday') {
-            actionsHtml = `<span class="badge badge-primary">Holiday</span>`;
+            headerStatusHtml = `<span class="badge badge-primary">Holiday</span>`;
           } else if (status === 'upcoming') {
-            actionsHtml = `<span class="badge badge-subtle today-status-pill" data-status="upcoming">Upcoming</span>`;
+            headerStatusHtml = `<span class="badge badge-subtle today-status-pill att-state-pill is-upcoming" data-status="upcoming">Upcoming</span>`;
           } else if (status === 'in_progress') {
-            actionsHtml = `<span class="badge badge-caution today-status-pill" data-status="in_progress">In Progress</span>`;
-          } else if (status === 'attended') {
+            headerStatusHtml = `<span class="badge badge-caution today-status-pill att-state-pill is-in-progress" data-status="in_progress">In Progress</span>`;
+          } else if (isAttended) {
             actionsHtml = `
-              <div class="today-class-actions is-marked">
-                <span class="badge-status-attended">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-                  <span>Attended</span>
-                </span>
-                <button type="button" class="btn-undo-action" data-action="today-undo-att" data-session-key="${escapeHtml(sessionKey)}" data-slot-id="${escapeHtml(slot.id)}" data-sub-id="${escapeHtml(slot.subjectId)}" data-comp-id="${escapeHtml(slot.componentId)}" title="Undo attendance marking">Undo</button>
-                <button type="button" class="btn btn-outline btn-xs today-switch-btn" style="color: var(--color-danger); border-color: rgba(239, 68, 68, 0.4);" data-action="today-mark-absent" data-session-key="${escapeHtml(sessionKey)}" data-slot-id="${escapeHtml(slot.id)}" data-sub-id="${escapeHtml(slot.subjectId)}" data-comp-id="${escapeHtml(slot.componentId)}" title="Change to Absent">Absent</button>
+              <div class="today-class-actions is-marked att-split-bar" role="group" aria-label="Attendance status">
+                <button type="button" class="att-split-half is-attend is-selected" data-action="today-mark-attended" data-session-key="${escapeHtml(sessionKey)}" data-slot-id="${escapeHtml(slot.id)}" data-sub-id="${escapeHtml(slot.subjectId)}" data-comp-id="${escapeHtml(slot.componentId)}" aria-pressed="true" title="Marked Attended">
+                  ${checkSvg}<span>Attended</span>
+                </button>
+                <button type="button" class="att-split-half is-absent is-muted" data-action="today-mark-absent" data-session-key="${escapeHtml(sessionKey)}" data-slot-id="${escapeHtml(slot.id)}" data-sub-id="${escapeHtml(slot.subjectId)}" data-comp-id="${escapeHtml(slot.componentId)}" aria-pressed="false" title="Change to Absent">
+                  <span>Absent</span>
+                </button>
               </div>
             `;
-          } else if (status === 'missed') {
+          } else if (isMissed) {
             actionsHtml = `
-              <div class="today-class-actions is-marked">
-                <span class="badge-status-absent">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                  <span>Absent</span>
-                </span>
-                <button type="button" class="btn-undo-action" data-action="today-undo-att" data-session-key="${escapeHtml(sessionKey)}" data-slot-id="${escapeHtml(slot.id)}" data-sub-id="${escapeHtml(slot.subjectId)}" data-comp-id="${escapeHtml(slot.componentId)}" title="Undo absence marking">Undo</button>
-                <button type="button" class="btn btn-outline btn-xs today-switch-btn" style="color: var(--color-safe); border-color: rgba(16, 185, 129, 0.4);" data-action="today-mark-attended" data-session-key="${escapeHtml(sessionKey)}" data-slot-id="${escapeHtml(slot.id)}" data-sub-id="${escapeHtml(slot.subjectId)}" data-comp-id="${escapeHtml(slot.componentId)}" title="Change to Attended">Attended</button>
+              <div class="today-class-actions is-marked att-split-bar" role="group" aria-label="Attendance status">
+                <button type="button" class="att-split-half is-attend is-muted" data-action="today-mark-attended" data-session-key="${escapeHtml(sessionKey)}" data-slot-id="${escapeHtml(slot.id)}" data-sub-id="${escapeHtml(slot.subjectId)}" data-comp-id="${escapeHtml(slot.componentId)}" aria-pressed="false" title="Change to Attended">
+                  <span>Attended</span>
+                </button>
+                <button type="button" class="att-split-half is-absent is-selected" data-action="today-mark-absent" data-session-key="${escapeHtml(sessionKey)}" data-slot-id="${escapeHtml(slot.id)}" data-sub-id="${escapeHtml(slot.subjectId)}" data-comp-id="${escapeHtml(slot.componentId)}" aria-pressed="true" title="Marked Absent">
+                  ${crossSvg}<span>Absent</span>
+                </button>
               </div>
             `;
           } else {
-            // Unmarked class: Display two highly visible buttons: Attended and Absent
             actionsHtml = `
-              <div class="today-class-actions">
-                <button type="button" class="btn-attended-action" data-action="today-mark-attended" data-session-key="${escapeHtml(sessionKey)}" data-slot-id="${escapeHtml(slot.id)}" data-sub-id="${escapeHtml(slot.subjectId)}" data-comp-id="${escapeHtml(slot.componentId)}" title="Mark as Attended">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-                  <span>Attended</span>
+              <div class="today-class-actions att-split-bar" role="group" aria-label="Mark attendance">
+                <button type="button" class="att-split-half is-attend" data-action="today-mark-attended" data-session-key="${escapeHtml(sessionKey)}" data-slot-id="${escapeHtml(slot.id)}" data-sub-id="${escapeHtml(slot.subjectId)}" data-comp-id="${escapeHtml(slot.componentId)}" aria-pressed="false" title="Mark as Attended">
+                  ${checkSvg}<span>Attended</span>
                 </button>
-                <button type="button" class="btn-absent-action" data-action="today-mark-absent" data-session-key="${escapeHtml(sessionKey)}" data-slot-id="${escapeHtml(slot.id)}" data-sub-id="${escapeHtml(slot.subjectId)}" data-comp-id="${escapeHtml(slot.componentId)}" title="Mark as Absent">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                  <span>Absent</span>
+                <button type="button" class="att-split-half is-absent" data-action="today-mark-absent" data-session-key="${escapeHtml(sessionKey)}" data-slot-id="${escapeHtml(slot.id)}" data-sub-id="${escapeHtml(slot.subjectId)}" data-comp-id="${escapeHtml(slot.componentId)}" aria-pressed="false" title="Mark as Absent">
+                  ${crossSvg}<span>Absent</span>
                 </button>
               </div>
             `;
           }
 
           return `
-            <div class="today-class-item">
+            <div class="today-class-item att-card-modern ${cardStateClass}">
               <div class="today-class-left">
-                <span class="today-time-badge">${escapeHtml(slot.startTime)} - ${escapeHtml(slot.endTime)}</span>
                 <div class="today-class-meta">
                   <div class="today-class-header-row">
-                    <span class="today-class-name">${escapeHtml(subName)}</span>
+                    <div class="att-title-with-dot">
+                      <span class="today-class-name">${escapeHtml(subName)}</span>
+                      ${statusDotHtml}
+                    </div>
+                    <div class="att-header-pills">
+                      <span class="badge ${compType === 'Lab' ? 'badge-safe' : 'badge-primary'} today-comp-badge att-type-pill">${escapeHtml(compType)}</span>
+                      ${undoBtnHtml}
+                      ${headerStatusHtml}
+                    </div>
                   </div>
                   <div class="today-class-details">
                     <div class="today-class-sub today-class-sub-primary">
-                      <span class="today-mobile-time">${escapeHtml(slot.startTime)} - ${escapeHtml(slot.endTime)}</span>
-                      <span class="badge ${compType === 'Lab' ? 'badge-safe' : 'badge-primary'} today-comp-badge" style="font-size: 0.65rem; padding: 0.1rem 0.4rem;">${escapeHtml(compType)}</span>
+                      <span class="today-time-badge att-time-inline">${clockSvg}<span>${escapeHtml(slot.startTime)} - ${escapeHtml(slot.endTime)}</span></span>
+                      ${isUpcoming && String(slot.label || slot.venue || slot.room || '').trim() ? `<span class="att-venue-inline"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span>${escapeHtml(String(slot.label || slot.venue || slot.room || '').trim())}</span></span>` : ''}
                     </div>
                   </div>
                 </div>
               </div>
-              <div class="today-class-right">
-                ${actionsHtml}
-              </div>
+              ${actionsHtml ? `<div class="today-class-right">${actionsHtml}</div>` : ''}
             </div>
           `;
         }).join('');
@@ -4378,6 +4497,46 @@
       }
     }
 
+    // Sync compact mobile topbar timetable icons & edit bar
+    const topEditBtn = document.getElementById('btn-tt-topbar-edit');
+    if (topEditBtn) {
+      const showTopEdit = isWeekly && setupState.isFinalized;
+      topEditBtn.style.display = showTopEdit ? 'inline-flex' : 'none';
+      const isEditing = Boolean(showTopEdit && AppState.isTimetableEditMode);
+      if (topEditBtn.classList) topEditBtn.classList.toggle('is-active', isEditing);
+      const editLabel = isEditing ? 'Done Editing' : 'Edit Timetable';
+      topEditBtn.setAttribute('aria-label', editLabel);
+      topEditBtn.setAttribute('title', editLabel);
+    }
+
+    const mobEditBar = document.getElementById('timetable-mobile-edit-bar');
+    if (mobEditBar) {
+      mobEditBar.hidden = !(isWeekly && setupState.isFinalized && AppState.isTimetableEditMode);
+    }
+
+    const menuAddSlot = document.getElementById('btn-tt-menu-add-slot');
+    if (menuAddSlot) {
+      const showAddSlot = isWeekly
+        ? (!setupState.isFinalized || AppState.isTimetableEditMode)
+        : (AppState.timetableActiveView === 'day');
+      menuAddSlot.style.display = showAddSlot ? 'flex' : 'none';
+    }
+    const menuAddEvent = document.getElementById('btn-tt-menu-add-event');
+    if (menuAddEvent) {
+      menuAddEvent.style.display = isCalendar ? 'flex' : 'none';
+    }
+    const menuFinalize = document.getElementById('btn-tt-menu-finalize');
+    if (menuFinalize) {
+      menuFinalize.style.display = (isWeekly && !setupState.isFinalized && setupState.isReadyToFinalize) ? 'flex' : 'none';
+    }
+    const menuThemeLabel = document.getElementById('label-tt-menu-theme');
+    if (menuThemeLabel) {
+      const curTheme = document.documentElement && document.documentElement.getAttribute
+        ? document.documentElement.getAttribute('data-theme')
+        : 'dark';
+      menuThemeLabel.textContent = curTheme === 'light' ? 'Dark Mode' : 'Light Mode';
+    }
+
     // 3. Toggle Container Visibility
     const weeklyContainer = document.getElementById('timetable-weekly-container');
     const calendarContainer = document.getElementById('timetable-calendar-container');
@@ -5229,62 +5388,97 @@
       statusPillHtml = `<span class="badge badge-caution quick-att-status-badge">Pending</span>`;
     }
 
+    const isAttended = session.status === 'attended';
+    const isMissed = session.status === 'missed';
+    const isInProgress = session.status === 'in_progress';
+    const isUpcoming = session.status === 'upcoming';
+    const cardStateClass = isAttended
+      ? 'is-attended'
+      : (isMissed ? 'is-absent' : (isInProgress ? 'is-in-progress' : (isUpcoming ? 'is-upcoming' : '')));
+    const statusDotHtml = isAttended
+      ? `<span class="att-status-dot is-attended" aria-label="Attended"></span>`
+      : (isMissed
+        ? `<span class="att-status-dot is-absent" aria-label="Absent"></span>`
+        : (isInProgress
+          ? `<span class="att-status-dot is-in-progress" aria-label="In Progress"></span>`
+          : (isUpcoming ? `<span class="att-status-dot is-upcoming" aria-label="Upcoming"></span>` : '')));
+    const undoBtnHtml = (isAttended || isMissed) ? `
+      <button type="button" class="att-undo-pill" data-action="quick-undo" data-date="${escapeHtml(dateKey)}" data-session-key="${escapeHtml(session.sessionKey)}" data-slot-id="${escapeHtml(session.slotId)}" data-sub-id="${escapeHtml(session.subjectId)}" data-comp-id="${escapeHtml(session.componentId)}" title="Undo attendance marking">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+        <span>Undo</span>
+      </button>
+    ` : '';
+    const checkSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
+    const crossSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+    const clockSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
+
     let actionsHtml = '';
+    let headerStatusHtml = '';
     if (session.status === 'cancelled') {
-      actionsHtml = `<span class="badge badge-caution">Cancelled</span>`;
+      headerStatusHtml = `<span class="badge badge-caution">Cancelled</span>`;
     } else if (session.status === 'holiday') {
-      actionsHtml = `<span class="badge badge-primary">Holiday</span>`;
-    } else if (session.status === 'attended') {
-      actionsHtml = `
-        <div class="today-class-actions is-marked">
-          <span class="badge-status-attended">✓ Attended</span>
-          <button type="button" class="btn-undo-action" data-action="quick-undo" data-date="${escapeHtml(dateKey)}" data-session-key="${escapeHtml(session.sessionKey)}" data-slot-id="${escapeHtml(session.slotId)}" data-sub-id="${escapeHtml(session.subjectId)}" data-comp-id="${escapeHtml(session.componentId)}">Undo</button>
-          <button type="button" class="btn btn-outline btn-xs today-switch-btn" style="color: var(--color-danger); border-color: rgba(239, 68, 68, 0.4);" data-action="quick-miss" data-date="${escapeHtml(dateKey)}" data-session-key="${escapeHtml(session.sessionKey)}" data-slot-id="${escapeHtml(session.slotId)}" data-sub-id="${escapeHtml(session.subjectId)}" data-comp-id="${escapeHtml(session.componentId)}">Absent</button>
-        </div>
-      `;
-    } else if (session.status === 'missed') {
-      actionsHtml = `
-        <div class="today-class-actions is-marked">
-          <span class="badge-status-absent">✗ Absent</span>
-          <button type="button" class="btn-undo-action" data-action="quick-undo" data-date="${escapeHtml(dateKey)}" data-session-key="${escapeHtml(session.sessionKey)}" data-slot-id="${escapeHtml(session.slotId)}" data-sub-id="${escapeHtml(session.subjectId)}" data-comp-id="${escapeHtml(session.componentId)}">Undo</button>
-          <button type="button" class="btn btn-outline btn-xs today-switch-btn" style="color: var(--color-safe); border-color: rgba(16, 185, 129, 0.4);" data-action="quick-attend" data-date="${escapeHtml(dateKey)}" data-session-key="${escapeHtml(session.sessionKey)}" data-slot-id="${escapeHtml(session.slotId)}" data-sub-id="${escapeHtml(session.subjectId)}" data-comp-id="${escapeHtml(session.componentId)}">Attended</button>
-        </div>
-      `;
+      headerStatusHtml = `<span class="badge badge-primary">Holiday</span>`;
     } else if (session.status === 'upcoming') {
-      actionsHtml = `<span class="badge badge-subtle">Upcoming</span>`;
+      headerStatusHtml = `<span class="badge badge-subtle att-state-pill is-upcoming">Upcoming</span>`;
     } else if (session.status === 'in_progress') {
-      actionsHtml = `<span class="badge badge-caution">In Progress</span>`;
-    } else {
+      headerStatusHtml = `<span class="badge badge-caution att-state-pill is-in-progress">In Progress</span>`;
+    } else if (isAttended) {
       actionsHtml = `
-        <div class="today-class-actions">
-          <button type="button" class="btn-attended-action" data-action="quick-attend" data-date="${escapeHtml(dateKey)}" data-session-key="${escapeHtml(session.sessionKey)}" data-slot-id="${escapeHtml(session.slotId)}" data-sub-id="${escapeHtml(session.subjectId)}" data-comp-id="${escapeHtml(session.componentId)}">
-            ✓ Attended
+        <div class="today-class-actions is-marked att-split-bar" role="group" aria-label="Attendance status">
+          <button type="button" class="att-split-half is-attend is-selected" data-action="quick-attend" data-date="${escapeHtml(dateKey)}" data-session-key="${escapeHtml(session.sessionKey)}" data-slot-id="${escapeHtml(session.slotId)}" data-sub-id="${escapeHtml(session.subjectId)}" data-comp-id="${escapeHtml(session.componentId)}" aria-pressed="true" title="Marked Attended">
+            ${checkSvg}<span>Attended</span>
           </button>
-          <button type="button" class="btn-absent-action" data-action="quick-miss" data-date="${escapeHtml(dateKey)}" data-session-key="${escapeHtml(session.sessionKey)}" data-slot-id="${escapeHtml(session.slotId)}" data-sub-id="${escapeHtml(session.subjectId)}" data-comp-id="${escapeHtml(session.componentId)}">
-            ✗ Absent
+          <button type="button" class="att-split-half is-absent is-muted" data-action="quick-miss" data-date="${escapeHtml(dateKey)}" data-session-key="${escapeHtml(session.sessionKey)}" data-slot-id="${escapeHtml(session.slotId)}" data-sub-id="${escapeHtml(session.subjectId)}" data-comp-id="${escapeHtml(session.componentId)}" aria-pressed="false" title="Change to Absent">
+            <span>Absent</span>
+          </button>
+        </div>
+      `;
+    } else if (isMissed) {
+      actionsHtml = `
+        <div class="today-class-actions is-marked att-split-bar" role="group" aria-label="Attendance status">
+          <button type="button" class="att-split-half is-attend is-muted" data-action="quick-attend" data-date="${escapeHtml(dateKey)}" data-session-key="${escapeHtml(session.sessionKey)}" data-slot-id="${escapeHtml(session.slotId)}" data-sub-id="${escapeHtml(session.subjectId)}" data-comp-id="${escapeHtml(session.componentId)}" aria-pressed="false" title="Change to Attended">
+            <span>Attended</span>
+          </button>
+          <button type="button" class="att-split-half is-absent is-selected" data-action="quick-miss" data-date="${escapeHtml(dateKey)}" data-session-key="${escapeHtml(session.sessionKey)}" data-slot-id="${escapeHtml(session.slotId)}" data-sub-id="${escapeHtml(session.subjectId)}" data-comp-id="${escapeHtml(session.componentId)}" aria-pressed="true" title="Marked Absent">
+            ${crossSvg}<span>Absent</span>
+          </button>
+        </div>
+      `;
+    } else {
+      headerStatusHtml = `<span class="badge badge-caution quick-att-status-badge">Pending</span>`;
+      actionsHtml = `
+        <div class="today-class-actions att-split-bar" role="group" aria-label="Mark attendance">
+          <button type="button" class="att-split-half is-attend" data-action="quick-attend" data-date="${escapeHtml(dateKey)}" data-session-key="${escapeHtml(session.sessionKey)}" data-slot-id="${escapeHtml(session.slotId)}" data-sub-id="${escapeHtml(session.subjectId)}" data-comp-id="${escapeHtml(session.componentId)}" aria-pressed="false" title="Mark as Attended">
+            ${checkSvg}<span>Attended</span>
+          </button>
+          <button type="button" class="att-split-half is-absent" data-action="quick-miss" data-date="${escapeHtml(dateKey)}" data-session-key="${escapeHtml(session.sessionKey)}" data-slot-id="${escapeHtml(session.slotId)}" data-sub-id="${escapeHtml(session.subjectId)}" data-comp-id="${escapeHtml(session.componentId)}" aria-pressed="false" title="Mark as Absent">
+            ${crossSvg}<span>Absent</span>
           </button>
         </div>
       `;
     }
 
     return `
-      <div class="quick-att-class-card" data-session-key="${escapeHtml(session.sessionKey)}" data-date="${escapeHtml(dateKey)}">
+      <div class="quick-att-class-card att-card-modern ${cardStateClass}" data-session-key="${escapeHtml(session.sessionKey)}" data-date="${escapeHtml(dateKey)}">
         <div class="quick-att-card-main">
           <div class="quick-att-title-row">
-            <h3 class="quick-att-subject">${escapeHtml(subName)}</h3>
-            ${statusPillHtml}
-          </div>
-          <div class="quick-att-schedule-row">
-            <span class="badge badge-subtle quick-att-time" style="font-family: var(--font-mono);">${escapeHtml(timeStr)}</span>
-            <div class="quick-att-meta-pills">
-              <span class="badge ${dateKey === todayKey ? 'badge-primary' : 'badge-subtle'} quick-att-day-chip">${escapeHtml(shortDayDate)}</span>
-              <span class="badge ${compType === 'Lab' ? 'badge-safe' : 'badge-primary'} quick-att-type">${escapeHtml(compType)}</span>
+            <div class="att-title-with-dot">
+              <h3 class="quick-att-subject">${escapeHtml(subName)}</h3>
+              ${statusDotHtml}
+            </div>
+            <div class="att-header-pills">
+              <span class="badge ${compType === 'Lab' ? 'badge-safe' : 'badge-primary'} quick-att-type att-type-pill">${escapeHtml(compType)}</span>
+              ${undoBtnHtml}
+              ${headerStatusHtml}
             </div>
           </div>
+          <div class="quick-att-schedule-row">
+            <span class="att-time-inline quick-att-time">${clockSvg}<span>${escapeHtml(timeStr)}</span></span>
+            ${isUpcoming && String(session.label || session.venue || session.room || '').trim() ? `<span class="att-venue-inline"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span>${escapeHtml(String(session.label || session.venue || session.room || '').trim())}</span></span>` : ''}
+            <span class="badge ${dateKey === todayKey ? 'badge-primary' : 'badge-subtle'} quick-att-day-chip">${escapeHtml(shortDayDate)}</span>
+          </div>
         </div>
-        <div class="quick-att-card-actions">
-          ${actionsHtml}
-        </div>
+        ${actionsHtml ? `<div class="quick-att-card-actions">${actionsHtml}</div>` : ''}
       </div>
     `;
   }
@@ -5780,6 +5974,7 @@
     slots: [],    // [{ id, subjectId, componentId, componentType, dayOfWeek, startTime, endTime, label }]
     slotUndoStack: [],
     editingSlotId: null,
+    includesTodayCompleted: true,
     semester: { startDate: '', endDate: '' }
   };
 
@@ -5802,6 +5997,7 @@
 
     SetupWizardState.slotUndoStack = [];
     SetupWizardState.editingSlotId = null;
+    SetupWizardState.includesTodayCompleted = true;
 
     const defaultSem = getDefaultSemesterDates();
     SetupWizardState.semester = {
@@ -5862,6 +6058,10 @@
           return;
         } else if (err) {
           err.style.display = 'none';
+        }
+        const incTodayChk = document.getElementById('setup-includes-today-completed');
+        if (incTodayChk) {
+          SetupWizardState.includesTodayCompleted = Boolean(incTodayChk.checked);
         }
       } else if (SetupWizardState.currentStep === 3) {
         if (SetupWizardState.slots.length === 0) {
@@ -6035,6 +6235,39 @@
         </div>
       `;
     }).join('');
+
+    const incTodayWrap = document.getElementById('setup-includes-today-wrap');
+    const incTodayChk = document.getElementById('setup-includes-today-completed');
+    const syncIncludesTodayVisibility = () => {
+      if (!incTodayWrap) return;
+      let hasInitialCounts = false;
+      SetupWizardState.subjects.forEach(sub => {
+        (sub.components || []).forEach(c => {
+          const attEl = document.getElementById(`setup-att-${c.id}`);
+          const missEl = document.getElementById(`setup-miss-${c.id}`);
+          const attVal = attEl ? Math.max(0, parseInt(attEl.value, 10) || 0) : Math.max(0, Number(c.attended) || 0);
+          const missVal = missEl ? Math.max(0, parseInt(missEl.value, 10) || 0) : Math.max(0, Number(c.missed) || 0);
+          if (attVal + missVal > 0) hasInitialCounts = true;
+        });
+      });
+      incTodayWrap.hidden = !hasInitialCounts;
+    };
+
+    if (incTodayChk) {
+      incTodayChk.checked = SetupWizardState.includesTodayCompleted !== false;
+      incTodayChk.onchange = () => {
+        SetupWizardState.includesTodayCompleted = Boolean(incTodayChk.checked);
+      };
+    }
+    SetupWizardState.subjects.forEach(sub => {
+      (sub.components || []).forEach(c => {
+        const attEl = document.getElementById(`setup-att-${c.id}`);
+        const missEl = document.getElementById(`setup-miss-${c.id}`);
+        if (attEl && attEl.addEventListener) attEl.addEventListener('input', syncIncludesTodayVisibility);
+        if (missEl && missEl.addEventListener) missEl.addEventListener('input', syncIncludesTodayVisibility);
+      });
+    });
+    syncIncludesTodayVisibility();
   }
 
   function calculateEndTime(startTimeStr, componentType) {
@@ -6302,7 +6535,9 @@
     if (SetupWizardState.semester.startDate && SetupWizardState.semester.endDate) {
       const previewSubjects = SetupWizardState.subjects.map(s => JSON.parse(JSON.stringify(s)));
       const setupNow = new Date();
-      applyMidSemesterTrackingDates(previewSubjects, SetupWizardState.semester.startDate, setupNow, {});
+      applyMidSemesterTrackingDates(previewSubjects, SetupWizardState.semester.startDate, setupNow, {}, {
+        includesTodayCompleted: Boolean(SetupWizardState.includesTodayCompleted)
+      });
       const previewPlan = computeCappedComponentSchedules({
         subjects: previewSubjects,
         timetable: SetupWizardState.slots,
@@ -6380,9 +6615,15 @@
     AppState.isTimetableFinalized = true;
     AppState.appMode = APP_MODES.DAILY;
 
-    // 5. Anchor mid-semester tracking start dates & generate semester sessions
-    applyMidSemesterTrackingDates(AppState.subjects, AppState.semesterSettings.startDate);
-    generateSemesterTimetableSessions(AppState.semesterSettings.startDate, AppState.semesterSettings.endDate, { skipSave: true });
+    // 5. Anchor mid-semester tracking start dates (with per-slot end-time precision when opted in) & generate semester sessions
+    const setupNow = new Date();
+    applyMidSemesterTrackingDates(AppState.subjects, AppState.semesterSettings.startDate, setupNow, AppState.calendarSessions, {
+      includesTodayCompleted: Boolean(SetupWizardState.includesTodayCompleted)
+    });
+    generateSemesterTimetableSessions(AppState.semesterSettings.startDate, AppState.semesterSettings.endDate, {
+      skipSave: true,
+      now: setupNow
+    });
 
     // 6. Save everything persistently
     saveStateToStorage();
@@ -8598,6 +8839,14 @@
       pageTitle.textContent = titles[activeNav] || titles[viewName] || 'Dashboard';
     }
 
+    if (document.body && document.body.classList) {
+      document.body.classList.toggle('view-timetable-active', activeNav === 'timetable' || viewName === 'timetable' || viewName === 'calendar');
+    }
+    const ttMenuEl = document.getElementById('topbar-tt-menu');
+    const ttMoreBtnEl = document.getElementById('btn-tt-topbar-more');
+    if (ttMenuEl) ttMenuEl.hidden = true;
+    if (ttMoreBtnEl) ttMoreBtnEl.setAttribute('aria-expanded', 'false');
+
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
     closeMobileSidebar();
@@ -8669,6 +8918,516 @@
     if (marginInput) marginInput.value = AppState.settings.cautionMargin;
     if (targetInput) targetInput.value = AppState.settings.defaultTarget;
     if (themeSelect) themeSelect.value = AppState.settings.theme;
+
+    renderClassReminderSettings();
+  }
+
+  /* ==========================================================================
+     Local 15-Minute-Before-Class Notifications (Option C — No Backend)
+     ========================================================================== */
+  function pruneSentReminderKeys(keys, todayKey) {
+    const prefix = `${todayKey}_`;
+    return (Array.isArray(keys) ? keys : []).filter(k => typeof k === 'string' && k.startsWith(prefix));
+  }
+
+  function saveSentReminderKeys() {
+    try {
+      const todayKey = formatDateKey(new Date());
+      const pruned = pruneSentReminderKeys(Array.from(AppState.sentReminderKeys || []), todayKey);
+      AppState.sentReminderKeys = new Set(pruned);
+      localStorage.setItem(STORAGE_KEYS.SENT_REMINDERS, JSON.stringify(pruned));
+    } catch (_) {
+      // Ignore storage quota/access errors
+    }
+  }
+
+  function getNotificationPermissionState() {
+    if (typeof Notification === 'undefined' || !Notification) return 'unsupported';
+    return Notification.permission || 'default';
+  }
+
+  function renderClassReminderSettings() {
+    const badge = document.getElementById('notif-permission-badge');
+    const toggle = document.getElementById('setting-class-reminders-toggle');
+    const note = document.getElementById('notif-permission-note');
+    const btnReq = document.getElementById('btn-request-notif-permission');
+    const btnTest = document.getElementById('btn-send-test-reminder');
+    const perm = getNotificationPermissionState();
+    const enabled = Boolean(AppState.settings && AppState.settings.classRemindersEnabled);
+
+    if (badge) {
+      if (perm === 'granted') {
+        badge.textContent = enabled ? 'Active' : 'Allowed';
+        badge.className = enabled ? 'badge badge-safe' : 'badge badge-primary';
+      } else if (perm === 'denied') {
+        badge.textContent = 'Blocked';
+        badge.className = 'badge badge-danger';
+      } else if (perm === 'unsupported') {
+        badge.textContent = 'Unsupported';
+        badge.className = 'badge badge-subtle';
+      } else {
+        badge.textContent = 'Not Set';
+        badge.className = 'badge badge-subtle';
+      }
+    }
+
+    if (toggle) {
+      toggle.checked = enabled && perm === 'granted';
+      toggle.disabled = (perm === 'unsupported' || perm === 'denied');
+    }
+
+    if (btnReq) {
+      btnReq.hidden = (perm !== 'default');
+    }
+
+    if (btnTest) {
+      btnTest.hidden = (perm !== 'granted');
+    }
+
+    if (note) {
+      if (perm === 'unsupported') {
+        note.hidden = false;
+        note.className = 'reminder-status-note';
+        note.textContent = 'This browser context does not support system notifications. Use HTTPS or the installed BunkMate PWA.';
+      } else if (perm === 'denied') {
+        note.hidden = false;
+        note.className = 'reminder-status-note is-danger';
+        note.textContent = 'Notifications are blocked in browser settings. Allow notifications for this site to enable 15-minute class alerts.';
+      } else {
+        note.hidden = true;
+        note.textContent = '';
+      }
+    }
+  }
+
+  async function deliverSystemNotification(title, options) {
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.serviceWorker &&
+      typeof navigator.serviceWorker.getRegistration === 'function'
+    ) {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg && typeof reg.showNotification === 'function') {
+          await reg.showNotification(title, options);
+          return true;
+        }
+      } catch (_) {
+        // Fall through to window Notification constructor
+      }
+    }
+
+    if (typeof Notification === 'function' && Notification.permission === 'granted') {
+      try {
+        new Notification(title, options);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  async function requestClassNotificationPermission(enableAfterGrant = true) {
+    if (typeof Notification === 'undefined' || typeof Notification.requestPermission !== 'function') {
+      renderClassReminderSettings();
+      return 'unsupported';
+    }
+    let result = Notification.permission;
+    if (result === 'default') {
+      try {
+        result = await Notification.requestPermission();
+      } catch (_) {
+        result = getNotificationPermissionState();
+      }
+    }
+    if (result === 'granted' && enableAfterGrant) {
+      AppState.settings.classRemindersEnabled = true;
+      saveStateToStorage();
+      checkAndFireClassReminders(new Date());
+      if (isSessionTimingWatcherActive) scheduleSessionTimingWatcher(new Date());
+    } else if (result !== 'granted') {
+      AppState.settings.classRemindersEnabled = false;
+      saveStateToStorage();
+    }
+    renderClassReminderSettings();
+    return result;
+  }
+
+  function buildClassReminderKey(dateKey, session, leadMinutes) {
+    return `${dateKey}_${session.slotId}_${session.startTime || ''}_${leadMinutes}`;
+  }
+
+  function checkAndFireClassReminders(referenceNow = new Date()) {
+    const now = referenceNow instanceof Date ? referenceNow : new Date();
+    const todayKey = formatDateKey(now);
+
+    if (!(AppState.sentReminderKeys instanceof Set)) {
+      AppState.sentReminderKeys = new Set();
+    }
+    const prunedBefore = pruneSentReminderKeys(Array.from(AppState.sentReminderKeys), todayKey);
+    if (prunedBefore.length !== AppState.sentReminderKeys.size) {
+      AppState.sentReminderKeys = new Set(prunedBefore);
+      saveSentReminderKeys();
+    }
+
+    if (!AppState.settings || !AppState.settings.classRemindersEnabled) return [];
+    if (getNotificationPermissionState() !== 'granted') return [];
+    if (isDateHoliday(todayKey).isHoliday) return [];
+
+    const leadMinutes = Math.max(1, Math.floor(Number(AppState.settings.classReminderMinutes) || 15));
+    const leadMs = leadMinutes * 60 * 1000;
+    const nowMs = now.getTime();
+    const y = now.getFullYear();
+    const m = now.getMonth();
+    const d = now.getDate();
+
+    const triggered = [];
+    const sessions = getDateSessions(todayKey, now);
+
+    sessions.forEach(session => {
+      if (!session || !session.startTime) return;
+      if (
+        session.isHoliday ||
+        session.status === 'cancelled' ||
+        session.status === 'holiday' ||
+        session.status === 'attended' ||
+        session.status === 'missed'
+      ) {
+        return;
+      }
+
+      const parts = String(session.startTime).trim().split(':');
+      const hh = parseInt(parts[0], 10);
+      const mm = parseInt(parts[1], 10);
+      if (isNaN(hh) || isNaN(mm)) return;
+
+      const startMs = new Date(y, m, d, hh, mm, 0, 0).getTime();
+      const reminderMs = startMs - leadMs;
+      if (nowMs < reminderMs || nowMs >= startMs) return;
+
+      const key = buildClassReminderKey(todayKey, session, leadMinutes);
+      if (AppState.sentReminderKeys.has(key)) return;
+
+      AppState.sentReminderKeys.add(key);
+      saveSentReminderKeys();
+
+      const subject = session.subject || findSubject(session.subjectId);
+      const subName = subject ? subject.name : 'Upcoming Class';
+      const compType = session.componentType || 'Theory';
+      const minsLeft = Math.max(1, Math.ceil((startMs - nowMs) / 60000));
+      const startLabel = formatTime12(session.startTime);
+      const endLabel = session.endTime ? ` – ${formatTime12(session.endTime)}` : '';
+      const venue = String(session.label || session.venue || session.room || '').trim();
+
+      const title = `${subName} (${compType}) in ${minsLeft} min`;
+      const body = `${startLabel}${endLabel}${venue ? ` • ${venue}` : ''}`;
+      const options = {
+        body,
+        tag: key,
+        icon: './assets/icons/icon-192.png',
+        badge: './assets/icons/icon-192.png',
+        renotify: false,
+        data: {
+          url: './#dashboard',
+          slotId: session.slotId,
+          dateKey: todayKey
+        }
+      };
+
+      triggered.push({ key, title, body, options });
+      deliverSystemNotification(title, options).then((sent) => {
+        if (!sent) {
+          AppState.sentReminderKeys.delete(key);
+          saveSentReminderKeys();
+        }
+      });
+    });
+
+    return triggered;
+  }
+
+  async function sendTestClassNotification() {
+    if (getNotificationPermissionState() !== 'granted') {
+      renderClassReminderSettings();
+      return false;
+    }
+    const ok = await deliverSystemNotification('BunkMate Class Reminder Test', {
+      body: 'Alerts are working! You will be notified 15 minutes before each class.',
+      tag: 'bunkmate-test-reminder',
+      icon: './assets/icons/icon-192.png',
+      badge: './assets/icons/icon-192.png',
+      data: { url: './#settings' }
+    });
+    return ok;
+  }
+
+  /* ==========================================================================
+     Google Calendar (.ics) Export with 15-Minute VALARM Reminders (Option B)
+     RFC 5545 Compliant, 100% Local-First / Backend-Free
+     ========================================================================== */
+  const ICS_WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+
+  function pad2(n) {
+    return String(Math.floor(Math.max(0, Number(n) || 0))).padStart(2, '0');
+  }
+
+  function escapeIcsText(value) {
+    return String(value || '')
+      .replace(/\\/g, '\\\\')
+      .replace(/\r\n|\r|\n/g, '\\n')
+      .replace(/;/g, '\\;')
+      .replace(/,/g, '\\,');
+  }
+
+  function foldIcsLine(line) {
+    const str = String(line || '');
+    if (str.length <= 75) return str;
+    const chunks = [];
+    let current = '';
+    let byteLen = 0;
+    for (const ch of str) {
+      const code = ch.codePointAt(0);
+      const chBytes = code <= 0x7f ? 1 : (code <= 0x7ff ? 2 : (code <= 0xffff ? 3 : 4));
+      const limit = chunks.length === 0 ? 75 : 74;
+      if (current && byteLen + chBytes > limit) {
+        chunks.push(current);
+        current = ch;
+        byteLen = chBytes;
+      } else {
+        current += ch;
+        byteLen += chBytes;
+      }
+    }
+    if (current) chunks.push(current);
+    return chunks.join('\r\n ');
+  }
+
+  function formatIcsLocalDateTime(dateKey, hh, mm) {
+    const compactDate = String(dateKey || '').replace(/-/g, '');
+    return `${compactDate}T${pad2(hh)}${pad2(mm)}00`;
+  }
+
+  function formatIcsUtcStamp(dateObj = new Date()) {
+    const d = dateObj instanceof Date ? dateObj : new Date();
+    return `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}T${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}${pad2(d.getUTCSeconds())}Z`;
+  }
+
+  function getIcsTimeZoneName() {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function parseSlotTimeParts(timeStr, fallbackHH = 9, fallbackMM = 0) {
+    if (!timeStr || typeof timeStr !== 'string') return { hh: fallbackHH, mm: fallbackMM, totalMin: fallbackHH * 60 + fallbackMM };
+    const parts = timeStr.trim().split(':');
+    const hh = parseInt(parts[0], 10);
+    const mm = parseInt(parts[1], 10);
+    if (isNaN(hh) || isNaN(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) {
+      return { hh: fallbackHH, mm: fallbackMM, totalMin: fallbackHH * 60 + fallbackMM };
+    }
+    return { hh, mm, totalMin: hh * 60 + mm };
+  }
+
+  function buildTimetableIcsContent(options = {}) {
+    const now = options.now instanceof Date ? options.now : new Date();
+    const leadMinutes = Math.max(1, Math.floor(Number(
+      options.reminderMinutes !== undefined
+        ? options.reminderMinutes
+        : (AppState.settings && AppState.settings.classReminderMinutes) || 15
+    )));
+    const sequence = Math.max(1, Math.floor(Number(options.sequence) || 1));
+
+    const semDefaults = getDefaultSemesterDates();
+    const semStartKey = (AppState.semesterSettings && AppState.semesterSettings.startDate) || semDefaults.startDate;
+    const semEndKey = (AppState.semesterSettings && AppState.semesterSettings.endDate) || semDefaults.endDate;
+    const semStartDate = parseDateKey(semStartKey);
+    const semEndDate = parseDateKey(semEndKey);
+
+    const slots = Array.isArray(AppState.timetable) ? AppState.timetable : [];
+    const tzName = getIcsTimeZoneName();
+    const dtStamp = formatIcsUtcStamp(now);
+
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//BunkMate//Attendance & Timetable Planner//EN',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'X-WR-CALNAME:BunkMate Classes'
+    ];
+    if (tzName) {
+      lines.push(`X-WR-TIMEZONE:${escapeIcsText(tzName)}`);
+    }
+
+    let exportedEventCount = 0;
+    let excludedOccurrenceCount = 0;
+    let skippedSlotCount = 0;
+
+    if (semStartDate <= semEndDate) {
+      slots.forEach(slot => {
+        if (!slot) return;
+        const dow = Number(slot.dayOfWeek);
+        if (isNaN(dow) || dow < 0 || dow > 6) {
+          skippedSlotCount++;
+          return;
+        }
+        // Respect Monday–Saturday timetable (include Sunday only if enabled)
+        if (dow === 0 && !AppState.timetableShowSunday) {
+          skippedSlotCount++;
+          return;
+        }
+
+        const effectiveStartKey = (slot.effectiveFrom && slot.effectiveFrom > semStartKey)
+          ? slot.effectiveFrom
+          : semStartKey;
+        const firstDate = parseDateKey(effectiveStartKey);
+        const dayDelta = (dow - firstDate.getDay() + 7) % 7;
+        firstDate.setDate(firstDate.getDate() + dayDelta);
+
+        if (firstDate > semEndDate) {
+          skippedSlotCount++;
+          return;
+        }
+
+        const subject = findSubject(slot.subjectId);
+        const subName = subject ? subject.name : 'Class';
+        const compType = slot.componentType || 'Theory';
+        const venue = String(slot.label || slot.venue || slot.room || '').trim();
+
+        const startParts = parseSlotTimeParts(slot.startTime, 9, 0);
+        let endParts = parseSlotTimeParts(slot.endTime, startParts.hh, startParts.mm);
+        if (endParts.totalMin <= startParts.totalMin) {
+          const fallbackMin = Math.min(23 * 60 + 59, startParts.totalMin + (compType === 'Lab' ? 100 : 40));
+          endParts = { hh: Math.floor(fallbackMin / 60), mm: fallbackMin % 60, totalMin: fallbackMin };
+        }
+
+        const exDates = [];
+        let validOccurrenceCount = 0;
+        const cursor = new Date(firstDate.getFullYear(), firstDate.getMonth(), firstDate.getDate());
+        while (cursor <= semEndDate) {
+          const dKey = formatDateKey(cursor);
+          const sessionRec = AppState.calendarSessions && AppState.calendarSessions[`${dKey}_${slot.id}`];
+          const isCancelled = Boolean(sessionRec && sessionRec.status === 'cancelled');
+          const isHol = isDateHoliday(dKey).isHoliday;
+          if (isHol || isCancelled) {
+            exDates.push(formatIcsLocalDateTime(dKey, startParts.hh, startParts.mm));
+          } else {
+            validOccurrenceCount++;
+          }
+          cursor.setDate(cursor.getDate() + 7);
+        }
+
+        if (validOccurrenceCount === 0) {
+          excludedOccurrenceCount += exDates.length;
+          skippedSlotCount++;
+          return;
+        }
+
+        excludedOccurrenceCount += exDates.length;
+        const firstDateKey = formatDateKey(firstDate);
+        const dtStart = formatIcsLocalDateTime(firstDateKey, startParts.hh, startParts.mm);
+        const dtEnd = formatIcsLocalDateTime(firstDateKey, endParts.hh, endParts.mm);
+        const until = `${semEndKey.replace(/-/g, '')}T235959`;
+        const safeSlotId = String(slot.id || generateId()).replace(/[^A-Za-z0-9_-]/g, '_');
+        const uid = `bunkmate-slot-${safeSlotId}@bunkmate.local`;
+
+        const startLabel = formatTime12(`${pad2(startParts.hh)}:${pad2(startParts.mm)}`);
+        const endLabel = formatTime12(`${pad2(endParts.hh)}:${pad2(endParts.mm)}`);
+        const descLines = [
+          'BunkMate scheduled class',
+          `Subject: ${subName}`,
+          `Component: ${compType}`,
+          `Time: ${startLabel} – ${endLabel}`
+        ];
+        if (venue) descLines.push(`Venue: ${venue}`);
+
+        lines.push('BEGIN:VEVENT');
+        lines.push(`UID:${uid}`);
+        lines.push(`SEQUENCE:${sequence}`);
+        lines.push(`DTSTAMP:${dtStamp}`);
+        lines.push(`LAST-MODIFIED:${dtStamp}`);
+        lines.push('STATUS:CONFIRMED');
+        lines.push(`SUMMARY:${escapeIcsText(`${subName} (${compType})`)}`);
+        lines.push(`DTSTART:${dtStart}`);
+        lines.push(`DTEND:${dtEnd}`);
+        lines.push(`RRULE:FREQ=WEEKLY;BYDAY=${ICS_WEEKDAYS[dow]};UNTIL=${until}`);
+        if (exDates.length > 0) {
+          lines.push(`EXDATE:${exDates.join(',')}`);
+        }
+        if (venue) {
+          lines.push(`LOCATION:${escapeIcsText(venue)}`);
+        }
+        lines.push(`DESCRIPTION:${escapeIcsText(descLines.join('\n'))}`);
+        lines.push('BEGIN:VALARM');
+        lines.push('ACTION:DISPLAY');
+        lines.push(`DESCRIPTION:${escapeIcsText(`${subName} (${compType}) in ${leadMinutes} min${venue ? ` • ${venue}` : ''}`)}`);
+        lines.push(`TRIGGER:-PT${leadMinutes}M`);
+        lines.push('END:VALARM');
+        lines.push('END:VEVENT');
+
+        exportedEventCount++;
+      });
+    }
+
+    lines.push('END:VCALENDAR');
+    return {
+      content: lines.map(foldIcsLine).join('\r\n') + '\r\n',
+      exportedEventCount,
+      excludedOccurrenceCount,
+      skippedSlotCount,
+      semesterStart: semStartKey,
+      semesterEnd: semEndKey,
+      sequence
+    };
+  }
+
+  function exportTimetableAsIcs() {
+    const statusEl = document.getElementById('ics-export-status');
+    const setStatus = (msg, tone = '') => {
+      if (!statusEl) return;
+      statusEl.hidden = !msg;
+      statusEl.textContent = msg;
+      statusEl.className = tone ? `reminder-export-status is-${tone}` : 'reminder-export-status';
+    };
+
+    if (!Array.isArray(AppState.timetable) || AppState.timetable.length === 0) {
+      setStatus('Add at least one class to your weekly timetable before exporting.', 'caution');
+      return { exportedEventCount: 0, excludedOccurrenceCount: 0 };
+    }
+
+    const nextSeq = Math.max(0, Math.floor(Number(AppState.settings && AppState.settings.icsExportSequence) || 0)) + 1;
+    const result = buildTimetableIcsContent({ sequence: nextSeq });
+
+    if (result.exportedEventCount === 0) {
+      setStatus('No active classes fall within your configured semester dates (after holidays/cancellations).', 'caution');
+      return result;
+    }
+
+    AppState.settings.icsExportSequence = nextSeq;
+    saveStateToStorage();
+
+    if (typeof Blob === 'function' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      const blob = new Blob([result.content], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `bunkmate_timetable_${formatDateKey(new Date())}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    const clsWord = result.exportedEventCount === 1 ? 'class series' : 'class series';
+    const exNote = result.excludedOccurrenceCount > 0
+      ? ` (${result.excludedOccurrenceCount} holiday/cancelled date${result.excludedOccurrenceCount === 1 ? '' : 's'} excluded)`
+      : '';
+    setStatus(`Exported ${result.exportedEventCount} weekly ${clsWord}${exNote} covering ${result.semesterStart} to ${result.semesterEnd}.`, 'safe');
+    return result;
   }
 
   /* ==========================================================================
@@ -9402,6 +10161,106 @@
       if (btn) btn.addEventListener('click', () => closeModal(modalSem));
     });
 
+    // Mobile Topbar Compact Timetable Controls
+    const btnTtTopSem = document.getElementById('btn-tt-topbar-semester');
+    const btnTtTopEdit = document.getElementById('btn-tt-topbar-edit');
+    const btnTtTopMore = document.getElementById('btn-tt-topbar-more');
+    const ttTopMenu = document.getElementById('topbar-tt-menu');
+    const btnTtMenuAddSlot = document.getElementById('btn-tt-menu-add-slot');
+    const btnTtMenuAddEvent = document.getElementById('btn-tt-menu-add-event');
+    const btnTtMenuFinalize = document.getElementById('btn-tt-menu-finalize');
+    const btnTtMenuTheme = document.getElementById('btn-tt-menu-theme');
+    const btnTtMobAddSlot = document.getElementById('btn-tt-mob-add-slot');
+    const btnTtMobDoneEdit = document.getElementById('btn-tt-mob-done-edit');
+
+    const closeTtTopMenu = () => {
+      if (ttTopMenu) ttTopMenu.hidden = true;
+      if (btnTtTopMore) btnTtTopMore.setAttribute('aria-expanded', 'false');
+    };
+
+    if (btnTtTopSem && btnOpenSem) {
+      btnTtTopSem.addEventListener('click', () => {
+        closeTtTopMenu();
+        btnOpenSem.click();
+      });
+    }
+    if (btnTtTopEdit) {
+      btnTtTopEdit.addEventListener('click', () => {
+        closeTtTopMenu();
+        const targetEdit = document.getElementById('btn-edit-timetable');
+        if (targetEdit) targetEdit.click();
+      });
+    }
+    if (btnTtMobAddSlot) {
+      btnTtMobAddSlot.addEventListener('click', () => {
+        const targetBtn = document.getElementById('btn-open-add-slot-modal');
+        if (targetBtn) targetBtn.click();
+      });
+    }
+    if (btnTtMobDoneEdit) {
+      btnTtMobDoneEdit.addEventListener('click', () => {
+        const targetEdit = document.getElementById('btn-edit-timetable');
+        if (targetEdit) targetEdit.click();
+      });
+    }
+    if (btnTtTopMore && ttTopMenu) {
+      btnTtTopMore.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = Boolean(ttTopMenu.hidden);
+        ttTopMenu.hidden = !willOpen;
+        btnTtTopMore.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        if (willOpen) {
+          const curTheme = document.documentElement && document.documentElement.getAttribute
+            ? document.documentElement.getAttribute('data-theme')
+            : 'dark';
+          const lbl = document.getElementById('label-tt-menu-theme');
+          if (lbl) lbl.textContent = curTheme === 'light' ? 'Dark Mode' : 'Light Mode';
+        }
+      });
+      if (document.addEventListener) {
+        document.addEventListener('click', (e) => {
+          if (ttTopMenu.hidden) return;
+          const wrap = document.getElementById('topbar-tt-more-wrap');
+          if (wrap && wrap.contains && !wrap.contains(e.target)) {
+            closeTtTopMenu();
+          }
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && !ttTopMenu.hidden) {
+            closeTtTopMenu();
+          }
+        });
+      }
+    }
+    if (btnTtMenuAddSlot) {
+      btnTtMenuAddSlot.addEventListener('click', () => {
+        closeTtTopMenu();
+        const targetBtn = document.getElementById('btn-open-add-slot-modal');
+        if (targetBtn) targetBtn.click();
+      });
+    }
+    if (btnTtMenuAddEvent) {
+      btnTtMenuAddEvent.addEventListener('click', () => {
+        closeTtTopMenu();
+        const targetBtn = document.getElementById('btn-open-add-event-modal');
+        if (targetBtn) targetBtn.click();
+      });
+    }
+    if (btnTtMenuFinalize) {
+      btnTtMenuFinalize.addEventListener('click', () => {
+        closeTtTopMenu();
+        const targetBtn = document.getElementById('btn-finalize-timetable');
+        if (targetBtn) targetBtn.click();
+      });
+    }
+    if (btnTtMenuTheme) {
+      btnTtMenuTheme.addEventListener('click', () => {
+        closeTtTopMenu();
+        const themeBtn = document.getElementById('btn-toggle-theme');
+        if (themeBtn) themeBtn.click();
+      });
+    }
+
     // Slot End Time Auto-Calculation & Overlap Live Checks
     const slotDayEl = document.getElementById('slot-day-select');
     const slotStartEl = document.getElementById('slot-start-time');
@@ -9556,6 +10415,50 @@
         saveStateToStorage();
         applyTheme(theme);
         showToast(`Theme updated to ${theme}`, 'info');
+      });
+    }
+
+    const remindersToggleEl = document.getElementById('setting-class-reminders-toggle');
+    if (remindersToggleEl) {
+      remindersToggleEl.addEventListener('change', async (e) => {
+        if (e.target.checked) {
+          const perm = getNotificationPermissionState();
+          if (perm === 'granted') {
+            AppState.settings.classRemindersEnabled = true;
+            saveStateToStorage();
+            renderClassReminderSettings();
+            checkAndFireClassReminders(new Date());
+            if (isSessionTimingWatcherActive) scheduleSessionTimingWatcher(new Date());
+          } else {
+            await requestClassNotificationPermission(true);
+          }
+        } else {
+          AppState.settings.classRemindersEnabled = false;
+          saveStateToStorage();
+          renderClassReminderSettings();
+          if (isSessionTimingWatcherActive) scheduleSessionTimingWatcher(new Date());
+        }
+      });
+    }
+
+    const btnReqNotifPerm = document.getElementById('btn-request-notif-permission');
+    if (btnReqNotifPerm) {
+      btnReqNotifPerm.addEventListener('click', () => {
+        requestClassNotificationPermission(true);
+      });
+    }
+
+    const btnSendTestNotif = document.getElementById('btn-send-test-reminder');
+    if (btnSendTestNotif) {
+      btnSendTestNotif.addEventListener('click', () => {
+        sendTestClassNotification();
+      });
+    }
+
+    const btnExportIcs = document.getElementById('btn-export-ics');
+    if (btnExportIcs) {
+      btnExportIcs.addEventListener('click', () => {
+        exportTimetableAsIcs();
       });
     }
 
@@ -10065,7 +10968,11 @@
     const now = referenceNow instanceof Date ? referenceNow : new Date();
     const todayKey = formatDateKey(now);
     const sessions = getDateSessions(todayKey, now);
-    return `${todayKey}|${sessions.map(s => `${s.sessionKey}:${s.status}`).join(',')}`;
+    return `${todayKey}|${sessions.map(s => {
+      const rec = AppState.calendarSessions[s.sessionKey] || null;
+      const hiddenFlag = isTodayScheduleCardHidden(rec, now) ? 'H' : 'V';
+      return `${s.sessionKey}:${s.status}:${hiddenFlag}`;
+    }).join(',')}`;
   }
 
   function getNextSessionBoundaryDelayMs(referenceNow = new Date()) {
@@ -10075,6 +10982,7 @@
     const m = now.getMonth();
     const d = now.getDate();
     const todayDow = now.getDay();
+    const todayKey = formatDateKey(now);
 
     const candidateTimestamps = [
       new Date(y, m, d + 1, 0, 0, 0, 150).getTime()
@@ -10093,6 +11001,34 @@
           candidateTimestamps.push(boundaryMs);
         }
       });
+
+      const recorded = AppState.calendarSessions[`${todayKey}_${slot.id}`] || null;
+      const markedMs = getSessionMarkedTimestampMs(recorded);
+      if (markedMs !== null) {
+        const hideAtMs = markedMs + TODAY_MARKED_HIDE_DELAY_MS + 150;
+        if (hideAtMs > nowMs) {
+          candidateTimestamps.push(hideAtMs);
+        }
+      }
+
+      const remindersActive = Boolean(
+        AppState.settings &&
+        AppState.settings.classRemindersEnabled &&
+        getNotificationPermissionState() === 'granted' &&
+        !isDateHoliday(todayKey).isHoliday
+      );
+      if (remindersActive && slot.startTime && (!recorded || recorded.status === 'not_recorded')) {
+        const parts = String(slot.startTime).trim().split(':');
+        const hh = parseInt(parts[0], 10);
+        const mm = parseInt(parts[1], 10);
+        if (!isNaN(hh) && !isNaN(mm)) {
+          const leadMs = Math.max(1, Math.floor(Number(AppState.settings.classReminderMinutes) || 15)) * 60 * 1000;
+          const reminderAtMs = new Date(y, m, d, hh, mm, 0, 0).getTime() - leadMs + 150;
+          if (reminderAtMs > nowMs) {
+            candidateTimestamps.push(reminderAtMs);
+          }
+        }
+      }
     });
 
     const earliest = Math.min(...candidateTimestamps);
@@ -10165,6 +11101,7 @@
     if (!options.skipSchedule && isSessionTimingWatcherActive) {
       scheduleSessionTimingWatcher(now);
     }
+    checkAndFireClassReminders(now);
     return shouldRender;
   }
 
@@ -10225,6 +11162,7 @@
 
     isSessionTimingWatcherActive = true;
     scheduleSessionTimingWatcher();
+    checkAndFireClassReminders();
 
     // If initial setup is not completed and no subjects exist, guide the user via Setup Wizard
     if (!AppState.isSetupCompleted && AppState.subjects.length === 0) {
@@ -10276,6 +11214,15 @@
     isSessionEndTimePassed,
     resolveSessionTimingStatus,
     getNextSessionBoundaryDelayMs,
+    getSessionMarkedTimestampMs,
+    isTodayScheduleCardHidden,
+    TODAY_MARKED_HIDE_DELAY_MS,
+    checkAndFireClassReminders,
+    requestClassNotificationPermission,
+    sendTestClassNotification,
+    renderClassReminderSettings,
+    buildTimetableIcsContent,
+    exportTimetableAsIcs,
     refreshAttendanceTimingViews,
     scheduleSessionTimingWatcher,
     getDateAcademicEvents,
@@ -10310,6 +11257,7 @@
     formatMonthYear,
     getComponentScheduleBudget,
     computeCappedComponentSchedules,
+    isSlotBeforeTrackingCutoff,
     applyMidSemesterTrackingDates,
     reconcileDailySessions,
     generateSemesterTimetableSessions,
@@ -10321,6 +11269,9 @@
     SetupWizardState,
     openSetupWizard,
     closeSetupWizard,
+    renderSetupStep2,
+    renderSetupStep5,
+    handleCompleteSetup,
     goToSetupStep,
     renderSetupStep3,
     startEditSetupSlot,
