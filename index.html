@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="BunkMate">
   <title>BunkMate — Smart Attendance & Bunk Planner</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css?v=20261219">
+  <link rel="stylesheet" href="style.css?v=20261225">
   <link rel="icon" type="image/jpeg" href="assets/bunkmate-logo.jpg">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 </head>
@@ -645,11 +645,11 @@
         <!-- VIEW 2: TOMORROW PLANNER (“Can I take tomorrow off?”) -->
         <!-- ============================================== -->
         <section class="app-view" id="view-tomorrow" aria-label="Tomorrow Planner View">
-          <!-- Tomorrow Planner Top Header Banner -->
-          <div class="planner-header-card">
+          <!-- Compact Header -->
+          <div class="planner-header-card planner-compact-header">
             <div class="planner-header-left">
               <div class="planner-date-badge">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
                   <line x1="16" y1="2" x2="16" y2="6"/>
                   <line x1="8" y1="2" x2="8" y2="6"/>
@@ -657,161 +657,123 @@
                 </svg>
                 <span id="planner-tomorrow-date-full">Friday, October 16, 2026</span>
               </div>
-              <h2 class="planner-title">“Can I take tomorrow off?”</h2>
+              <h2 class="planner-title">Can I take tomorrow off?</h2>
             </div>
           </div>
 
-          <!-- THE RECOMMENDATION CALLOUT BOX (Section 6.D) -->
-          <div class="recommendation-box" id="planner-recommendation-box">
-            <div class="recommendation-badge-row">
-              <span class="recommendation-status-pill" id="planner-rec-badge">Calculating...</span>
-              <span class="recommendation-date-label" id="planner-rec-classes-summary">0 classes scheduled</span>
+          <!-- Unified Verdict + Quick Scenario Pills + Projected Bar -->
+          <div class="recommendation-box planner-hero-box" id="planner-recommendation-box">
+            <div class="planner-hero-top">
+              <div class="planner-hero-verdict">
+                <span class="planner-verdict-dot" id="planner-verdict-dot" aria-hidden="true"></span>
+                <span class="recommendation-status-pill" id="planner-rec-badge">Calculating...</span>
+                <span class="planner-verdict-sep" aria-hidden="true">&bull;</span>
+                <span class="planner-verdict-pct" id="planner-hero-proj-label">--% Projected</span>
+              </div>
+              <span class="planner-target-chip" id="planner-rec-target-chip">Target 75%</span>
             </div>
-            <h3 class="recommendation-headline" id="planner-rec-headline">
+
+            <p class="recommendation-headline planner-hero-desc" id="planner-rec-headline">
               Simulating tomorrow's schedule...
-            </h3>
+            </p>
 
-            <!-- Distinguish ALREADY below subjects from tomorrow impact -->
-            <div class="rec-alert-subbox" id="planner-rec-existing-alert" style="display: none;">
-              <div class="rec-alert-title">⚠️ Existing Shortage Detected!</div>
+            <div class="rec-alert-subbox planner-existing-chip" id="planner-rec-existing-alert" style="display: none;">
+              <span class="rec-alert-title" id="planner-rec-existing-text">Existing shortage detected</span>
+            </div>
+
+            <!-- 3 Interactive Quick Scenario Pills -->
+            <div class="planner-quick-scenarios" id="planner-quick-scenarios" role="group" aria-label="Quick tomorrow scenarios">
+              <button type="button" class="planner-scen-pill is-attend-all" id="btn-planner-clear-all">
+                <span class="planner-scen-title">Attend All &bull; <strong id="scen-attend-all-percent">--%</strong></span>
+                <span class="planner-scen-sub" id="scen-attend-all-sub">0 missed</span>
+              </button>
+              <button type="button" class="planner-scen-pill is-max-safe" id="btn-planner-max-safe">
+                <span class="planner-scen-title">Max Safe<span class="planner-scen-bunk-word"> Bunk</span> &bull; <strong id="scen-selected-percent">--%</strong></span>
+                <span class="planner-scen-sub" id="scen-selected-sub">0 classes</span>
+              </button>
+              <button type="button" class="planner-scen-pill is-full-off" id="btn-planner-select-all">
+                <span class="planner-scen-title">Full Day Off &bull; <strong id="scen-bunk-all-percent">--%</strong></span>
+                <span class="planner-scen-sub" id="scen-bunk-all-sub">0 missed</span>
+              </button>
+            </div>
+
+            <!-- Overall Projected Progress Bar with Target Tick -->
+            <div class="planner-hero-bar-wrap" id="planner-hero-bar-wrap">
+              <div class="planner-hero-bar-track">
+                <div class="planner-hero-bar-fill" id="planner-hero-bar-fill" style="width: 0%;"></div>
+                <span class="planner-hero-bar-knob" id="planner-hero-bar-knob" style="left: 0%;" aria-hidden="true"></span>
+                <span class="planner-hero-target-tick" id="planner-hero-target-tick" style="left: 75%;" aria-hidden="true"></span>
+              </div>
+              <div class="planner-hero-bar-labels">
+                <span class="planner-hero-lbl-proj" id="planner-hero-lbl-proj" style="left: 0%;">0%</span>
+                <span class="planner-hero-lbl-target" id="planner-hero-lbl-target" style="left: 75%;">75%</span>
+              </div>
             </div>
           </div>
 
-          <!-- Tomorrow Planner Content Layout (Grid of Schedule + Live Simulation) -->
-          <div class="planner-grid">
-            <!-- Left Column: Tomorrow's Schedule & Absence Selector -->
-            <div class="planner-col schedule-col">
-              <div class="card planner-card">
-                <div class="card-header">
-                  <div>
-                    <h4 class="card-title">Tomorrow's Schedule</h4>
-                    <p class="card-subtitle" id="planner-schedule-subtitle">Check the classes you want to bunk</p>
-                  </div>
-                  <div class="schedule-quick-toggles">
-                    <button type="button" class="btn btn-ghost btn-xs" id="btn-planner-select-all">Select All (Full Day Off)</button>
-                    <button type="button" class="btn btn-ghost btn-xs" id="btn-planner-clear-all">Clear (Attend All)</button>
-                  </div>
-                </div>
-
-                <div class="card-body">
-                  <!-- List of Tomorrow's Scheduled Slots -->
-                  <div class="tomorrow-slots-list" id="tomorrow-slots-list">
-                    <!-- Populated dynamically -->
-                  </div>
-
-                  <!-- Empty State when no classes exist for tomorrow -->
-                  <div class="empty-state-box" id="tomorrow-slots-empty" style="display: none;">
-                    <div class="empty-state-icon">
-                      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                        <circle cx="12" cy="12" r="10"/>
-                        <path d="M8 14s1.5 2 4 2 4-2 4-2"/>
-                        <line x1="9" y1="9" x2="9.01" y2="9"/>
-                        <line x1="15" y1="9" x2="15.01" y2="9"/>
-                      </svg>
-                    </div>
-                    <h4>No classes scheduled tomorrow</h4>
-                    <p>Tomorrow is completely free according to your timetable! You can safely take the day off.</p>
-                  </div>
-                </div>
-
-                <!-- Footer with Action to Record Tomorrow's Attendance -->
-                <div class="card-footer planner-footer">
-                  <div class="record-meta-info" id="planner-record-meta">
-                    <span id="planner-record-status-note">Attendance not yet recorded.</span>
-                  </div>
-                  <button type="button" class="btn btn-success" id="btn-open-record-modal">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
-                      <polyline points="17 21 17 13 7 13 7 21"/>
-                      <polyline points="7 3 7 8 15 8"/>
-                    </svg>
-                    <span>Record Tomorrow's Attendance</span>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Recently Recorded History / Undo Card for Tomorrow -->
-              <div class="card history-subcard" id="planner-undo-card" style="display: none;">
-                <div class="history-subcard-content">
-                  <div class="history-subcard-icon">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <circle cx="12" cy="12" r="10"/>
-                      <polyline points="12 8 8 12 12 16"/>
-                      <path d="M16 12H8"/>
-                    </svg>
-                  </div>
-                  <div class="history-subcard-text">
-                    <div class="history-subcard-title" id="planner-undo-title">Attendance Recorded</div>
-                    <div class="history-subcard-desc" id="planner-undo-desc">Accidentally logged? You can revert this record.</div>
-                  </div>
-                  <button type="button" class="btn btn-danger-ghost btn-sm" id="btn-planner-undo-record">Undo Record</button>
-                </div>
-              </div>
+          <!-- Compact Merged Class List + Live Attendance Impact -->
+          <div class="planner-classes-section">
+            <div class="planner-section-head">
+              <h4 class="planner-section-title">Tomorrow's Classes &amp; Attendance Impact</h4>
+              <span class="planner-section-sub" id="planner-schedule-subtitle">0 classes &bull; Tap to toggle</span>
             </div>
 
-            <!-- Right Column: Simulated Impact & Scenario Comparison -->
-            <div class="planner-col simulation-col">
-              <!-- Live Subject Simulation Breakdown -->
-              <div class="card planner-card">
-                <div class="card-header">
-                  <div>
-                    <h4 class="card-title">Projected Attendance Impact</h4>
-                    <p class="card-subtitle">Exact numbers for affected subjects</p>
-                  </div>
-                  <span class="badge badge-subtle">Simulation Only</span>
-                </div>
-                <div class="card-body">
-                  <div class="simulation-subjects-list" id="tomorrow-sim-subjects-list">
-                    <!-- Populated dynamically -->
-                  </div>
-                </div>
+            <div class="tomorrow-slots-list planner-merged-list" id="tomorrow-slots-list">
+              <!-- Populated dynamically -->
+            </div>
+
+            <div class="empty-state-box" id="tomorrow-slots-empty" style="display: none;">
+              <div class="empty-state-icon">
+                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <circle cx="12" cy="12" r="10"/>
+                  <path d="M8 14s1.5 2 4 2 4-2 4-2"/>
+                  <line x1="9" y1="9" x2="9.01" y2="9"/>
+                  <line x1="15" y1="9" x2="15.01" y2="9"/>
+                </svg>
               </div>
+              <h4>No classes scheduled tomorrow</h4>
+              <p>Tomorrow is completely free according to your timetable! You can safely take the day off.</p>
+            </div>
+          </div>
 
-              <!-- 3-Way Scenario Comparison (Section 6.E) -->
-              <div class="card planner-card">
-                <div class="card-header">
-                  <div>
-                    <h4 class="card-title">Scenario Comparison</h4>
-                    <p class="card-subtitle">Compare all tomorrow possibilities</p>
-                  </div>
-                </div>
-                <div class="card-body">
-                  <div class="scenarios-grid">
-                    <!-- Scenario 1: Attend All -->
-                    <div class="scenario-card" id="scenario-attend-all">
-                      <div class="scenario-badge badge-safe">Best Attendance</div>
-                      <h5 class="scenario-name">Attend All Classes</h5>
-                      <div class="scenario-overall" id="scen-attend-all-percent">--%</div>
-                      <p class="scenario-sub" id="scen-attend-all-sub">0 bunks taken</p>
-                      <div class="scenario-bar">
-                        <div class="scenario-bar-fill bar-safe" id="scen-attend-all-bar" style="width: 0%;"></div>
-                      </div>
-                    </div>
+          <!-- Smart Actionable Tip Banner -->
+          <div class="planner-smart-tip" id="planner-smart-tip" hidden>
+            <span class="planner-smart-tip-icon" aria-hidden="true">⚡</span>
+            <span class="planner-smart-tip-text" id="planner-smart-tip-text"></span>
+          </div>
 
-                    <!-- Scenario 2: Current Selected Plan -->
-                    <div class="scenario-card scenario-card-selected" id="scenario-selected">
-                      <div class="scenario-badge badge-primary">Current Plan</div>
-                      <h5 class="scenario-name">Selected Absences</h5>
-                      <div class="scenario-overall" id="scen-selected-percent">--%</div>
-                      <p class="scenario-sub" id="scen-selected-sub">0 bunks taken</p>
-                      <div class="scenario-bar">
-                        <div class="scenario-bar-fill bar-primary" id="scen-selected-bar" style="width: 0%;"></div>
-                      </div>
-                    </div>
+          <!-- Primary Record Action + Compact Status -->
+          <div class="planner-action-stack">
+            <button type="button" class="btn planner-record-btn" id="btn-open-record-modal">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                <line x1="16" y1="2" x2="16" y2="6"/>
+                <line x1="8" y1="2" x2="8" y2="6"/>
+                <line x1="3" y1="10" x2="21" y2="10"/>
+                <polyline points="9 16 11 18 15 14"/>
+              </svg>
+              <span>Record Tomorrow's Attendance</span>
+            </button>
+            <div class="planner-record-note" id="planner-record-meta">
+              <span id="planner-record-status-note">Attendance not yet recorded.</span>
+            </div>
+          </div>
 
-                    <!-- Scenario 3: Full Day Off -->
-                    <div class="scenario-card" id="scenario-bunk-all">
-                      <div class="scenario-badge badge-danger">Maximum Bunk</div>
-                      <h5 class="scenario-name">Full Day Off</h5>
-                      <div class="scenario-overall" id="scen-bunk-all-percent">--%</div>
-                      <p class="scenario-sub" id="scen-bunk-all-sub">All classes missed</p>
-                      <div class="scenario-bar">
-                        <div class="scenario-bar-fill bar-danger" id="scen-bunk-all-bar" style="width: 0%;"></div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+          <!-- Recently Recorded History / Undo Card for Tomorrow -->
+          <div class="card history-subcard" id="planner-undo-card" style="display: none; margin-top: 0.75rem;">
+            <div class="history-subcard-content">
+              <div class="history-subcard-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"/>
+                  <polyline points="12 8 8 12 12 16"/>
+                  <path d="M16 12H8"/>
+                </svg>
               </div>
+              <div class="history-subcard-text">
+                <div class="history-subcard-title" id="planner-undo-title">Attendance Recorded</div>
+                <div class="history-subcard-desc" id="planner-undo-desc">Accidentally logged? You can revert this record.</div>
+              </div>
+              <button type="button" class="btn btn-danger-ghost btn-sm" id="btn-planner-undo-record">Undo Record</button>
             </div>
           </div>
         </section>
@@ -1540,6 +1502,48 @@
                     </button>
                   </div>
                   <div class="reminder-export-status" id="ics-export-status" hidden></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3B. Automatic Public Holidays Card (Stage 3: 2027 Offline Dataset) -->
+            <div class="card" id="settings-holidays-card">
+              <div class="card-header">
+                <div class="flex-align-center gap-xs">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-holiday" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M9 16l2 2 4-4"/></svg>
+                  <h4 class="card-title">Automatic Public Holidays</h4>
+                </div>
+                <span class="badge badge-holiday" id="holiday-settings-badge">2027 Active</span>
+              </div>
+              <div class="card-body">
+                <div class="form-help holiday-settings-intro">
+                  Enabled holidays are applied automatically to your 2027 timetable, calendar, reminders, and .ics exports (offline, without overwriting manual events or recorded attendance).
+                </div>
+
+                <div class="reminder-toggle-row holiday-toggle-row">
+                  <div class="reminder-toggle-info">
+                    <label for="setting-holiday-india-national" class="form-label" style="margin-bottom: 0.15rem; cursor: pointer;">India National Holidays</label>
+                    <div class="form-help">Republic Day, Independence Day &amp; Gandhi Jayanti (3 dates).</div>
+                  </div>
+                  <label class="reminder-switch" aria-label="Enable India National Holidays">
+                    <input type="checkbox" id="setting-holiday-india-national" checked>
+                    <span class="reminder-switch-slider" aria-hidden="true"></span>
+                  </label>
+                </div>
+
+                <div class="reminder-toggle-row holiday-toggle-row">
+                  <div class="reminder-toggle-info">
+                    <label for="setting-holiday-tamil-nadu" class="form-label" style="margin-bottom: 0.15rem; cursor: pointer;">Tamil Nadu Public Holidays</label>
+                    <div class="form-help">Official 2027 TN G.O. (Ms.) No. 613 holidays (22 dates; bank-only closing excluded).</div>
+                  </div>
+                  <label class="reminder-switch" aria-label="Enable Tamil Nadu Public Holidays">
+                    <input type="checkbox" id="setting-holiday-tamil-nadu" checked>
+                    <span class="reminder-switch-slider" aria-hidden="true"></span>
+                  </label>
+                </div>
+
+                <div class="holiday-settings-meta" id="holiday-settings-summary">
+                  College-specific working days can be restored on any holiday date using <strong>Mark as Working Day</strong> in the Academic Calendar.
                 </div>
               </div>
             </div>
@@ -2513,7 +2517,10 @@
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
+  <!-- Official 2027 Holiday Dataset (offline-first, Stage 2 standalone data module) -->
+  <script src="holidays-2027.js?v=20261225"></script>
+
   <!-- Main JavaScript File -->
-  <script src="script.js?v=20261219"></script>
+  <script src="script.js?v=20261225"></script>
 </body>
 </html>
