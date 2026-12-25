@@ -8,12 +8,13 @@
 'use strict';
 
 const CACHE_PREFIX = 'bunkmate-pwa-';
-const CACHE_NAME = `${CACHE_PREFIX}v3`;
+const CACHE_NAME = `${CACHE_PREFIX}v4`;
 
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
   './style.css',
+  './holidays-2027.js',
   './script.js',
   './manifest.webmanifest',
   './assets/bunkmate-logo.jpg',
