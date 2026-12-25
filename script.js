@@ -26,7 +26,14 @@
     SETUP_COMPLETED: 'bunkmate_setup_completed',
     APP_MODE: 'bunkmate_app_mode',
     SIDEBAR_STATE: 'bunkmate_sidebar_state',
-    SENT_REMINDERS: 'bunkmate_sent_reminders'
+    SENT_REMINDERS: 'bunkmate_sent_reminders',
+    HOLIDAY_PREFS: 'bunkmate_holiday_prefs',
+    HOLIDAY_WORKING_DAY_OVERRIDES: 'bunkmate_holiday_working_days'
+  };
+
+  const DEFAULT_HOLIDAY_PREFS = {
+    includeIndiaNational: true,
+    includeTamilNadu: true
   };
 
   const SIDEBAR_STATES = {
@@ -91,7 +98,9 @@
     },
     activeSessionData: null,
     activeEditEventId: null,
-    sentReminderKeys: new Set()
+    sentReminderKeys: new Set(),
+    holidayPrefs: { ...DEFAULT_HOLIDAY_PREFS },
+    holidayWorkingDayOverrides: new Set()
   };
 
   /**
@@ -460,6 +469,42 @@
     } catch (e) {
       AppState.sentReminderKeys = new Set();
     }
+
+    try {
+      const storedHolidayPrefs = localStorage.getItem(STORAGE_KEYS.HOLIDAY_PREFS);
+      if (storedHolidayPrefs) {
+        const parsed = JSON.parse(storedHolidayPrefs);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          AppState.holidayPrefs = {
+            includeIndiaNational: typeof parsed.includeIndiaNational === 'boolean' ? parsed.includeIndiaNational : true,
+            includeTamilNadu: typeof parsed.includeTamilNadu === 'boolean' ? parsed.includeTamilNadu : true
+          };
+        } else {
+          AppState.holidayPrefs = { ...DEFAULT_HOLIDAY_PREFS };
+        }
+      } else {
+        AppState.holidayPrefs = { ...DEFAULT_HOLIDAY_PREFS };
+      }
+    } catch (e) {
+      AppState.holidayPrefs = { ...DEFAULT_HOLIDAY_PREFS };
+    }
+
+    try {
+      const storedWorkingDays = localStorage.getItem(STORAGE_KEYS.HOLIDAY_WORKING_DAY_OVERRIDES);
+      if (storedWorkingDays) {
+        const parsed = JSON.parse(storedWorkingDays);
+        if (Array.isArray(parsed)) {
+          const valid = parsed.filter(d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d));
+          AppState.holidayWorkingDayOverrides = new Set(valid);
+        } else {
+          AppState.holidayWorkingDayOverrides = new Set();
+        }
+      } else {
+        AppState.holidayWorkingDayOverrides = new Set();
+      }
+    } catch (e) {
+      AppState.holidayWorkingDayOverrides = new Set();
+    }
   }
 
   /**
@@ -608,33 +653,195 @@
     return `${MONTH_NAMES[d.getMonth()].slice(0, 3)} ${d.getDate()}`;
   }
 
-  /**
-   * Check if a specific dateKey falls within an official/college holiday
-   */
-  function isDateHoliday(dateKey) {
-    if (!AppState.academicEvents || !Array.isArray(AppState.academicEvents)) {
-      return { isHoliday: false, event: null };
+  function getBuiltInHolidayDataset() {
+    if (typeof window !== 'undefined' && window.BunkMateHolidays2027) {
+      return window.BunkMateHolidays2027;
     }
-    const holidayEvent = AppState.academicEvents.find(e => {
+    if (typeof globalThis !== 'undefined' && globalThis.BunkMateHolidays2027) {
+      return globalThis.BunkMateHolidays2027;
+    }
+    return null;
+  }
+
+  function getNormalizedHolidayPrefs() {
+    const raw = AppState.holidayPrefs;
+    return {
+      includeIndiaNational: raw && typeof raw.includeIndiaNational === 'boolean' ? raw.includeIndiaNational : true,
+      includeTamilNadu: raw && typeof raw.includeTamilNadu === 'boolean' ? raw.includeTamilNadu : true
+    };
+  }
+
+  function saveHolidayPrefs() {
+    try {
+      localStorage.setItem(STORAGE_KEYS.HOLIDAY_PREFS, JSON.stringify(getNormalizedHolidayPrefs()));
+    } catch (e) {
+      console.error('Error saving holiday preferences:', e);
+    }
+  }
+
+  function saveHolidayWorkingDayOverrides() {
+    try {
+      const list = AppState.holidayWorkingDayOverrides instanceof Set
+        ? Array.from(AppState.holidayWorkingDayOverrides).sort()
+        : [];
+      localStorage.setItem(STORAGE_KEYS.HOLIDAY_WORKING_DAY_OVERRIDES, JSON.stringify(list));
+    } catch (e) {
+      console.error('Error saving working day overrides:', e);
+    }
+  }
+
+  function isDateWorkingDayOverride(dateKey) {
+    if (!dateKey || !(AppState.holidayWorkingDayOverrides instanceof Set)) return false;
+    return AppState.holidayWorkingDayOverrides.has(dateKey);
+  }
+
+  function getEnabledBuiltInHolidays(startDate = null, endDate = null) {
+    const dataset = getBuiltInHolidayDataset();
+    if (!dataset || typeof dataset.getHolidays !== 'function') return [];
+    const prefs = getNormalizedHolidayPrefs();
+    // central_government_compulsory is strictly excluded from automatic college holidays.
+    return dataset.getHolidays({
+      includeIndiaNational: prefs.includeIndiaNational,
+      includeCentralGovernmentCompulsory: false,
+      includeTamilNadu: prefs.includeTamilNadu,
+      startDate,
+      endDate
+    }).map(entry => ({
+      ...entry,
+      isBuiltIn: true,
+      isAutoHoliday: true,
+      readOnly: true
+    }));
+  }
+
+  /**
+   * Authoritative combined holiday resolver merging:
+   * 1. Manual academic events (public_holiday / college_holiday)
+   * 2. Enabled built-in holidays (india_national & tamil_nadu only; never central_government_compulsory)
+   * 3. Per-date Working Day overrides (suppress automatic holidays only; never remove manual events)
+   */
+  function getEffectiveHolidayDetails(dateKey) {
+    const manualHolidays = (Array.isArray(AppState.academicEvents) ? AppState.academicEvents : []).filter(e => {
+      if (!e) return false;
       const isHol = e.category === 'public_holiday' || e.category === 'college_holiday';
       if (!isHol) return false;
       const start = e.date;
       const end = e.endDate || e.date;
       return dateKey >= start && dateKey <= end;
     });
-    return { isHoliday: !!holidayEvent, event: holidayEvent || null };
+
+    const builtInMatches = getEnabledBuiltInHolidays(dateKey, dateKey);
+    const hasOverride = isDateWorkingDayOverride(dateKey);
+
+    const autoHolidays = hasOverride ? [] : builtInMatches;
+    const suppressedAutoHolidays = hasOverride ? builtInMatches : [];
+    const isWorkingDayOverridden = hasOverride && builtInMatches.length > 0;
+    const hasManualHoliday = manualHolidays.length > 0;
+    const hasAutoHoliday = autoHolidays.length > 0;
+    const isHoliday = hasManualHoliday || hasAutoHoliday;
+    const event = manualHolidays[0] || autoHolidays[0] || null;
+
+    return {
+      isHoliday,
+      event,
+      manualHolidays,
+      autoHolidays,
+      suppressedAutoHolidays,
+      isWorkingDayOverridden,
+      hasManualHoliday,
+      hasAutoHoliday,
+      hasConflictWithManual: hasOverride && hasManualHoliday
+    };
   }
 
   /**
-   * Get all academic events active on a specific dateKey
+   * Check if a specific dateKey falls within an effective holiday (manual or enabled built-in)
    */
-  function getDateAcademicEvents(dateKey) {
-    if (!AppState.academicEvents || !Array.isArray(AppState.academicEvents)) return [];
-    return AppState.academicEvents.filter(e => {
+  function isDateHoliday(dateKey) {
+    return getEffectiveHolidayDetails(dateKey);
+  }
+
+  /**
+   * Get all effective academic events active on a specific dateKey.
+   * Built-in holidays are merged dynamically and never written into AppState.academicEvents.
+   */
+  function getDateAcademicEvents(dateKey, options = {}) {
+    const includeBuiltIn = options.includeBuiltIn !== false;
+    const manualEvents = (Array.isArray(AppState.academicEvents) ? AppState.academicEvents : []).filter(e => {
+      if (!e) return false;
       const start = e.date;
       const end = e.endDate || e.date;
       return dateKey >= start && dateKey <= end;
     });
+
+    if (!includeBuiltIn) return manualEvents;
+
+    const details = getEffectiveHolidayDetails(dateKey);
+    return [...manualEvents, ...details.autoHolidays];
+  }
+
+  /**
+   * Toggle an automatic holiday preference ('includeIndiaNational' or 'includeTamilNadu').
+   * Never modifies manual events or existing attendance records.
+   */
+  function toggleHolidayPreference(prefKey, enabled) {
+    if (prefKey !== 'includeIndiaNational' && prefKey !== 'includeTamilNadu') return false;
+    AppState.holidayPrefs = {
+      ...getNormalizedHolidayPrefs(),
+      [prefKey]: Boolean(enabled)
+    };
+    saveHolidayPrefs();
+    reconcileDailySessions();
+    saveStateToStorage();
+    renderApp();
+    renderHolidaySettings();
+    if (typeof scheduleSessionTimingWatcher === 'function' && isSessionTimingWatcherActive) {
+      scheduleSessionTimingWatcher(new Date());
+    }
+    return true;
+  }
+
+  /**
+   * Mark or unmark a specific date as a Working Day override for automatic built-in holidays.
+   * Suppresses all enabled built-in holiday sources on that single date only.
+   * Never deletes or overrides manually created academic events.
+   */
+  function setWorkingDayOverride(dateKey, enabled) {
+    if (!dateKey || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return false;
+    if (!(AppState.holidayWorkingDayOverrides instanceof Set)) {
+      AppState.holidayWorkingDayOverrides = new Set();
+    }
+
+    const beforeDetails = getEffectiveHolidayDetails(dateKey);
+
+    if (enabled) {
+      AppState.holidayWorkingDayOverrides.add(dateKey);
+    } else {
+      AppState.holidayWorkingDayOverrides.delete(dateKey);
+    }
+
+    saveHolidayWorkingDayOverrides();
+    reconcileDailySessions();
+    saveStateToStorage();
+    renderApp();
+    renderHolidaySettings();
+    if (typeof scheduleSessionTimingWatcher === 'function' && isSessionTimingWatcherActive) {
+      scheduleSessionTimingWatcher(new Date());
+    }
+
+    if (enabled) {
+      if (beforeDetails.hasManualHoliday) {
+        showToast(
+          `Automatic holiday overridden on ${dateKey}, but manual holiday "${beforeDetails.manualHolidays[0].title}" still applies.`,
+          'caution'
+        );
+      } else {
+        showToast(`Marked ${dateKey} as a Working Day. Scheduled classes are eligible.`, 'safe');
+      }
+    } else {
+      showToast(`Working Day override removed for ${dateKey}. Automatic holiday restored.`, 'info');
+    }
+    return true;
   }
 
   /**
@@ -808,8 +1015,7 @@
             recorded &&
             (recorded.status === 'attended' ||
               recorded.status === 'missed' ||
-              recorded.status === 'cancelled' ||
-              recorded.status === 'holiday')
+              recorded.status === 'cancelled')
           ) {
             continue;
           }
@@ -1165,6 +1371,18 @@
       return;
     }
 
+    // Never allow holiday operations (or holiday-date cancellations unless explicitly overridden)
+    // to overwrite previously recorded attended/missed attendance or decrement counts.
+    const isHolidayProtectedRecorded =
+      (oldStatus === 'attended' || oldStatus === 'missed') &&
+      (newStatus === 'holiday' ||
+        (newStatus === 'cancelled' &&
+          (options.preserveRecorded ||
+            (isDateHoliday(dateKey).isHoliday && !options.allowCancelRecordedOnHoliday))));
+    if (isHolidayProtectedRecorded) {
+      return;
+    }
+
     let { subject, component } = findSubjectAndComponent(componentId);
     if (!component) {
       subject = findSubject(subjectId);
@@ -1177,37 +1395,39 @@
       const deltaAttended = (newStatus === 'attended' ? 1 : 0) - (oldStatus === 'attended' ? 1 : 0);
       const deltaMissed = (newStatus === 'missed' ? 1 : 0) - (oldStatus === 'missed' ? 1 : 0);
 
-      const total = Math.max(1, Math.floor(Number(component.totalClasses || component.totalSemesterClasses) || 40));
-      const curAtt = Math.max(0, Math.floor(Number(component.attended) || 0));
-      const curMiss = Math.max(0, Math.floor(Number(component.missed) || 0));
-      const newAtt = Math.max(0, curAtt + deltaAttended);
-      const newMiss = Math.max(0, curMiss + deltaMissed);
-      const newHeld = newAtt + newMiss;
+      if (deltaAttended !== 0 || deltaMissed !== 0) {
+        const total = Math.max(1, Math.floor(Number(component.totalClasses || component.totalSemesterClasses) || 40));
+        const curAtt = Math.max(0, Math.floor(Number(component.attended) || 0));
+        const curMiss = Math.max(0, Math.floor(Number(component.missed) || 0));
+        const newAtt = Math.max(0, curAtt + deltaAttended);
+        const newMiss = Math.max(0, curMiss + deltaMissed);
+        const newHeld = newAtt + newMiss;
 
-      if (newHeld > total) {
-        showToast(`${subject.name} (${component.type}): All ${total} semester classes already recorded!`, 'caution');
-        return;
-      }
+        if (newHeld > total) {
+          showToast(`${subject.name} (${component.type}): All ${total} semester classes already recorded!`, 'caution');
+          return;
+        }
 
-      // Lock mid-semester trackingStartDate before the first dated record is added
-      // so pre-existing bulk prior counts never unlock fake historical pending slots.
-      if (!component.trackingStartDate && (newStatus === 'attended' || newStatus === 'missed') && (curAtt + curMiss) > 0) {
-        const datedCompleted = Object.values(AppState.calendarSessions || {}).filter(s =>
-          s && s.componentId === component.id && (s.status === 'attended' || s.status === 'missed')
-        ).length;
-        if (datedCompleted === 0) {
-          const semStart = (AppState.semesterSettings && AppState.semesterSettings.startDate) || getDefaultSemesterDates().startDate;
-          const todayKey = formatDateKey(new Date());
-          const anchorDate = dateKey < todayKey ? dateKey : todayKey;
-          if (anchorDate > semStart) {
-            component.trackingStartDate = anchorDate;
+        // Lock mid-semester trackingStartDate before the first dated record is added
+        // so pre-existing bulk prior counts never unlock fake historical pending slots.
+        if (!component.trackingStartDate && (newStatus === 'attended' || newStatus === 'missed') && (curAtt + curMiss) > 0) {
+          const datedCompleted = Object.values(AppState.calendarSessions || {}).filter(s =>
+            s && s.componentId === component.id && (s.status === 'attended' || s.status === 'missed')
+          ).length;
+          if (datedCompleted === 0) {
+            const semStart = (AppState.semesterSettings && AppState.semesterSettings.startDate) || getDefaultSemesterDates().startDate;
+            const todayKey = formatDateKey(new Date());
+            const anchorDate = dateKey < todayKey ? dateKey : todayKey;
+            if (anchorDate > semStart) {
+              component.trackingStartDate = anchorDate;
+            }
           }
         }
-      }
 
-      component.attended = newAtt;
-      component.missed = newMiss;
-      component.conducted = newHeld;
+        component.attended = newAtt;
+        component.missed = newMiss;
+        component.conducted = newHeld;
+      }
     }
 
     if (newStatus === 'not_recorded' && !note) {
@@ -1229,6 +1449,9 @@
       if (newStatus === 'attended' || newStatus === 'missed') {
         nextRecord.markedAt = nowIso;
       }
+      if (newStatus === 'cancelled' && options.cancelledByHolidayEventId) {
+        nextRecord.cancelledByHolidayEventId = options.cancelledByHolidayEventId;
+      }
       AppState.calendarSessions[sessionKey] = nextRecord;
     }
 
@@ -1236,35 +1459,39 @@
       ? `${subject.name} (${component.type})`
       : (subject ? subject.name : 'Class');
 
-    if (options.isUndo || (AppState.lastQuickUndoAction && AppState.lastQuickUndoAction.sessionKey === sessionKey && newStatus === 'not_recorded')) {
-      AppState.lastQuickUndoAction = null;
-    } else if (newStatus === 'attended' || newStatus === 'missed') {
-      AppState.lastQuickUndoAction = {
-        sessionKey,
-        dateKey,
-        slotId,
-        subjectId: subject ? subject.id : subjectId,
-        componentId: component ? component.id : componentId,
-        previousStatus: oldStatus,
-        previousNote: oldNote,
-        newStatus,
-        label: compLabel,
-        dateLabel: formatShortDate(parseDateKey(dateKey))
-      };
+    if (!options.skipUndo) {
+      if (options.isUndo || (AppState.lastQuickUndoAction && AppState.lastQuickUndoAction.sessionKey === sessionKey && newStatus === 'not_recorded')) {
+        AppState.lastQuickUndoAction = null;
+      } else if (newStatus === 'attended' || newStatus === 'missed') {
+        AppState.lastQuickUndoAction = {
+          sessionKey,
+          dateKey,
+          slotId,
+          subjectId: subject ? subject.id : subjectId,
+          componentId: component ? component.id : componentId,
+          previousStatus: oldStatus,
+          previousNote: oldNote,
+          newStatus,
+          label: compLabel,
+          dateLabel: formatShortDate(parseDateKey(dateKey))
+        };
+      }
     }
 
-    saveStateToStorage();
-    renderApp();
+    if (!options.silent) {
+      saveStateToStorage();
+      renderApp();
 
-    const statusLabels = {
-      attended: 'Marked as Attended',
-      missed: 'Marked as Missed',
-      not_recorded: 'Reset to Not Recorded'
-    };
-    const undoCb = (!options.isUndo && (newStatus === 'attended' || newStatus === 'missed'))
-      ? () => setSessionAttendance(sessionKey, dateKey, slotId, subject ? subject.id : subjectId, component ? component.id : componentId, oldStatus, oldNote, { isUndo: true })
-      : null;
-    showToast(`${compLabel}: ${statusLabels[newStatus] || newStatus}`, newStatus === 'missed' ? 'danger' : 'safe', undoCb);
+      const statusLabels = {
+        attended: 'Marked as Attended',
+        missed: 'Marked as Missed',
+        not_recorded: 'Reset to Not Recorded'
+      };
+      const undoCb = (!options.isUndo && (newStatus === 'attended' || newStatus === 'missed'))
+        ? () => setSessionAttendance(sessionKey, dateKey, slotId, subject ? subject.id : subjectId, component ? component.id : componentId, oldStatus, oldNote, { isUndo: true })
+        : null;
+      showToast(`${compLabel}: ${statusLabels[newStatus] || newStatus}`, newStatus === 'missed' ? 'danger' : 'safe', undoCb);
+    }
   }
 
   /**
@@ -1306,17 +1533,95 @@
   }
 
   /**
+   * Restore ONLY unrecorded sessions that were cancelled by removed unexpected-holiday event(s).
+   * Strictly skips attended, missed, and individually cancelled sessions.
+   */
+  function restoreSessionsCancelledByHolidayEvents(removedEventIds, removedHolidayTitles, options = {}) {
+    if (!removedEventIds || removedEventIds.size === 0) return 0;
+    const targetDateKey = options.dateKey || null;
+    const startDate = options.startDate || null;
+    const endDate = options.endDate || null;
+    let restoredSessionCount = 0;
+
+    Object.keys(AppState.calendarSessions || {}).forEach(sKey => {
+      const rec = AppState.calendarSessions[sKey];
+      if (!rec || rec.status !== 'cancelled') return;
+      if (targetDateKey && rec.date !== targetDateKey) return;
+      if (!targetDateKey && startDate && endDate && (rec.date < startDate || rec.date > endDate)) return;
+
+      const matchedById = Boolean(
+        rec.cancelledByHolidayEventId && removedEventIds.has(rec.cancelledByHolidayEventId)
+      );
+      const matchedLegacyNote = Boolean(
+        !rec.cancelledByHolidayEventId &&
+        removedHolidayTitles &&
+        removedHolidayTitles.size > 0 &&
+        rec.note &&
+        removedHolidayTitles.has(rec.note)
+      );
+
+      if (matchedById || matchedLegacyNote) {
+        setSessionAttendance(
+          sKey,
+          rec.date,
+          rec.slotId,
+          rec.subjectId,
+          rec.componentId,
+          'not_recorded',
+          '',
+          { silent: true, skipUndo: true }
+        );
+        restoredSessionCount++;
+      }
+    });
+
+    return restoredSessionCount;
+  }
+
+  /**
    * Delete an academic event or holiday
    */
   function deleteAcademicEvent(id) {
     const idx = AppState.academicEvents.findIndex(e => e.id === id);
     if (idx !== -1) {
-      const title = AppState.academicEvents[idx].title;
+      const event = AppState.academicEvents[idx];
+      const title = event.title;
+      const isUnexpectedHoliday = Boolean(
+        event.holidayType === 'unexpected' && event.category === 'college_holiday'
+      );
+      const start = event.date;
+      const end = event.endDate || event.date;
+
       AppState.academicEvents.splice(idx, 1);
+
+      let restoredSessionCount = 0;
+      if (isUnexpectedHoliday) {
+        const removedEventIds = new Set(event.id ? [event.id] : []);
+        const removedHolidayTitles = new Set(event.title ? [`Holiday: ${event.title}`] : []);
+        restoredSessionCount = restoreSessionsCancelledByHolidayEvents(
+          removedEventIds,
+          removedHolidayTitles,
+          start === end ? { dateKey: start } : { startDate: start, endDate: end }
+        );
+      }
+
       reconcileDailySessions();
       saveStateToStorage();
       renderApp();
-      showToast(`Event "${title}" removed`, 'info');
+
+      if (isUnexpectedHoliday && restoredSessionCount > 0) {
+        const remainingHoliday = start ? isDateHoliday(start) : { isHoliday: false };
+        if (remainingHoliday.isHoliday) {
+          showToast(
+            `Event "${title}" removed. "${remainingHoliday.event?.title || 'Holiday'}" still applies.`,
+            'info'
+          );
+        } else {
+          showToast(`Event "${title}" removed (${restoredSessionCount} suspended ${restoredSessionCount === 1 ? 'class' : 'classes'} restored)`, 'info');
+        }
+      } else {
+        showToast(`Event "${title}" removed`, 'info');
+      }
     }
   }
 
@@ -1454,6 +1759,11 @@
     Array.from(plan.allowedUnmarkedKeys).sort().forEach(sessionKey => {
       const existing = AppState.calendarSessions[sessionKey];
       if (existing) {
+        if (existing.status === 'holiday') {
+          existing.status = 'not_recorded';
+          existing.note = '';
+          existing.updatedAt = new Date().toISOString();
+        }
         generatedCount++;
         return;
       }
@@ -3529,8 +3839,13 @@
       if (slotsEmpty) slotsEmpty.style.display = 'none';
       if (recordBtn) recordBtn.disabled = false;
       if (subtitle) {
-        subtitle.textContent = `${scheduledTomorrow.length} scheduled class${scheduledTomorrow.length === 1 ? '' : 'es'} • Check the ones you intend to bunk`;
+        subtitle.textContent = `${scheduledTomorrow.length} class${scheduledTomorrow.length === 1 ? '' : 'es'} • Tap to toggle`;
       }
+
+      const simByCompId = new Map();
+      (simulation.subjectSimulations || []).forEach(s => {
+        simByCompId.set(s.componentId, s);
+      });
 
       if (slotsList) {
         slotsList.innerHTML = scheduledTomorrow.map(slot => {
@@ -3539,6 +3854,7 @@
           const timeText = (slot.startTime && slot.endTime)
             ? `${slot.startTime} – ${slot.endTime}`
             : (slot.startTime || 'Scheduled Time');
+          const venue = String(slot.label || slot.venue || slot.room || '').trim();
 
           const subName = subject ? subject.name : 'Unknown Subject';
           const compType = slot.componentType || (component ? component.type : 'Theory');
@@ -3546,73 +3862,318 @@
             ? `${subName} — ${compType}`
             : subName;
 
+          const compSim = simByCompId.get(slot.componentId);
+          const reqPct = (compSim && compSim.component.requiredPercentage) || (component ? component.requiredPercentage : 75) || 75;
+          const curPctStr = compSim && compSim.currentStats.hasClassesHeld
+            ? `${Math.round(compSim.currentStats.percentage) === Number(compSim.currentStats.percentage.toFixed(1)) ? Math.round(compSim.currentStats.percentage) + '%' : compSim.currentStats.formattedPercentage}`
+            : '0.0%';
+          const projPctNum = compSim ? Math.max(0, Math.min(100, Number(compSim.projectedStats.percentage) || 0)) : 0;
+          const projPctStr = compSim && compSim.projectedStats.hasClassesHeld ? compSim.projectedStats.formattedPercentage : '0.0%';
+          const projStatus = compSim ? compSim.projectedStats.status : 'neutral';
+          const statusTone = projStatus === 'danger' ? 'is-danger' : (projStatus === 'caution' ? 'is-caution' : 'is-safe');
+          const statusLabel = projStatus === 'danger'
+            ? `Below Target ${reqPct}%`
+            : (projStatus === 'caution'
+              ? `Caution • ${compSim.projectedStats.safeBunks} left`
+              : (compSim && compSim.projectedStats.hasClassesHeld ? `Safe • ${compSim.projectedStats.safeBunks} left` : 'No classes yet'));
+
           return `
-            <div class="tomorrow-slot-item ${isBunked ? 'is-bunked' : ''}" data-slot-id="${escapeHtml(slot.id)}">
-              <div class="slot-item-info">
-                <span class="slot-item-title">${escapeHtml(title)}</span>
-                <div class="slot-item-meta">
-                  <span>${escapeHtml(timeText)}</span>
-                  ${slot.label ? `<span>• ${escapeHtml(slot.label)}</span>` : ''}
-                  <span class="badge ${compType === 'Lab' ? 'badge-safe' : 'badge-primary'}" style="font-size: 0.68rem; padding: 0.15rem 0.4rem;">${escapeHtml(compType)}</span>
+            <div class="tomorrow-slot-item tomorrow-merged-card ${isBunked ? 'is-bunked' : 'is-attending'} ${statusTone}" data-slot-id="${escapeHtml(slot.id)}" role="button" tabindex="0" aria-pressed="${isBunked ? 'true' : 'false'}">
+              <div class="tm-left">
+                <div class="tm-title">${escapeHtml(title)}</div>
+                <div class="tm-meta">
+                  <span>${escapeHtml(timeText)}${venue ? ` • ${escapeHtml(venue)}` : ''}</span>
+                  <span class="badge ${compType === 'Lab' ? 'badge-safe' : 'badge-primary'} tm-type-pill">${escapeHtml(compType)}</span>
+                </div>
+                <label class="slot-toggle-label tm-toggle-row">
+                  <input type="checkbox" class="slot-toggle-checkbox" data-slot-id="${escapeHtml(slot.id)}" ${isBunked ? 'checked' : ''}>
+                  <span class="tm-toggle-text">${isBunked ? 'Bunking' : 'Attending'}</span>
+                </label>
+              </div>
+              <div class="tm-right">
+                <div class="tm-pct-row">
+                  <span class="tm-pct-cur">${escapeHtml(curPctStr)}</span>
+                  <span class="tm-pct-arrow" aria-hidden="true">&rarr;</span>
+                  <span class="tm-pct-proj ${statusTone}">${escapeHtml(projPctStr)}</span>
+                </div>
+                <div class="tm-status-row ${statusTone}">
+                  <span class="tm-status-dot" aria-hidden="true"></span>
+                  <span>${escapeHtml(statusLabel)}</span>
+                </div>
+                <div class="tm-mini-bar" aria-hidden="true">
+                  <span class="tm-mini-fill ${statusTone}" style="width: ${projPctNum.toFixed(1)}%;"></span>
+                  <span class="tm-mini-knob ${statusTone}" style="left: ${projPctNum.toFixed(1)}%;"></span>
+                  <span class="tm-mini-tick" style="left: ${Math.max(5, Math.min(95, reqPct))}%;"></span>
                 </div>
               </div>
-              <label class="slot-toggle-label">
-                <input type="checkbox" class="slot-toggle-checkbox" data-slot-id="${escapeHtml(slot.id)}" ${isBunked ? 'checked' : ''}>
-                <span>${isBunked ? 'Bunking' : 'Attending'}</span>
-              </label>
             </div>
           `;
         }).join('');
 
-        // Bind checkbox clicks
         slotsList.querySelectorAll('.slot-toggle-checkbox').forEach(cb => {
           cb.addEventListener('change', (e) => {
             const slotId = e.target.getAttribute('data-slot-id');
-            if (e.target.checked) {
-              AppState.tomorrowSelectedMissIds.add(slotId);
-            } else {
-              AppState.tomorrowSelectedMissIds.delete(slotId);
-            }
+            if (e.target.checked) AppState.tomorrowSelectedMissIds.add(slotId);
+            else AppState.tomorrowSelectedMissIds.delete(slotId);
             renderTomorrowPlanner();
+          });
+        });
+
+        slotsList.querySelectorAll('.tomorrow-merged-card').forEach(card => {
+          card.addEventListener('click', (e) => {
+            if (e.target && e.target.closest && e.target.closest('.tm-toggle-row')) return;
+            const slotId = card.getAttribute('data-slot-id');
+            if (!slotId) return;
+            if (AppState.tomorrowSelectedMissIds.has(slotId)) AppState.tomorrowSelectedMissIds.delete(slotId);
+            else AppState.tomorrowSelectedMissIds.add(slotId);
+            renderTomorrowPlanner();
+          });
+          card.addEventListener('keydown', (e) => {
+            if (e.key === ' ' || e.key === 'Enter') {
+              e.preventDefault();
+              const slotId = card.getAttribute('data-slot-id');
+              if (!slotId) return;
+              if (AppState.tomorrowSelectedMissIds.has(slotId)) AppState.tomorrowSelectedMissIds.delete(slotId);
+              else AppState.tomorrowSelectedMissIds.add(slotId);
+              renderTomorrowPlanner();
+            }
           });
         });
       }
     }
 
-    // Render Recommendation Box
+    const maxSafeSlotIds = computeMaxSafeBunkSlotIds(AppState.subjects, scheduledTomorrow);
     renderRecommendationBox(simulation, scheduledTomorrow.length);
-
-    // Render Subject Simulations Breakdown
     renderSimulationBreakdown(simulation);
+    renderScenarioComparison(scheduledTomorrow, maxSafeSlotIds);
+    renderTomorrowSmartTip(scheduledTomorrow, simulation, maxSafeSlotIds);
+  }
 
-    // Render 3-Way Scenario Comparison
-    renderScenarioComparison(scheduledTomorrow);
+  function computeScenarioOverallPct(sim) {
+    let totalAtt = 0;
+    let totalHeld = 0;
+    const simulatedComponentIds = new Set((sim.subjectSimulations || []).map(s => s.componentId));
+    getAllComponents(AppState.subjects).forEach(item => {
+      if (!simulatedComponentIds.has(item.component.id)) {
+        const stats = calculateSubjectStats(item.component);
+        totalAtt += stats.attended;
+        totalHeld += stats.held;
+      }
+    });
+    (sim.subjectSimulations || []).forEach(s => {
+      totalAtt += s.projectedStats.attended;
+      totalHeld += s.projectedStats.held;
+    });
+    return totalHeld > 0 ? (totalAtt / totalHeld) * 100 : 0;
+  }
+
+  function computeMaxSafeBunkSlotIds(subjects, scheduledTomorrow) {
+    const safeIds = new Set();
+    if (!Array.isArray(scheduledTomorrow) || scheduledTomorrow.length === 0) return safeIds;
+
+    const byComp = new Map();
+    scheduledTomorrow.forEach(slot => {
+      if (!byComp.has(slot.componentId)) byComp.set(slot.componentId, []);
+      byComp.get(slot.componentId).push(slot);
+    });
+
+    byComp.forEach((slots, compId) => {
+      const { component } = findSubjectAndComponent(compId);
+      if (!component) return;
+      const curStats = calculateSubjectStats(component, AppState.settings.cautionMargin);
+      const totalPlanned = slots.length;
+      let bestK = 0;
+      for (let k = 1; k <= totalPlanned; k++) {
+        const simComp = {
+          ...component,
+          attended: curStats.attended + (totalPlanned - k),
+          missed: curStats.missed + k,
+          conducted: curStats.held + totalPlanned
+        };
+        const proj = calculateSubjectStats(simComp, AppState.settings.cautionMargin);
+        if (proj.status !== 'danger') {
+          bestK = k;
+        } else {
+          break;
+        }
+      }
+      for (let i = 0; i < bestK; i++) {
+        safeIds.add(slots[i].id);
+      }
+    });
+
+    return safeIds;
+  }
+
+  function renderTomorrowSmartTip(scheduledTomorrow, simulation, maxSafeSlotIds) {
+    const tipWrap = document.getElementById('planner-smart-tip');
+    const tipText = document.getElementById('planner-smart-tip-text');
+    if (!tipWrap || !tipText) return;
+
+    if (!scheduledTomorrow || scheduledTomorrow.length === 0) {
+      tipWrap.hidden = true;
+      return;
+    }
+
+    const joinNames = (names) => {
+      const uniq = Array.from(new Set(names));
+      if (uniq.length === 0) return '';
+      if (uniq.length === 1) return uniq[0];
+      if (uniq.length === 2) return `${uniq[0]} & ${uniq[1]}`;
+      return `${uniq.slice(0, -1).join(', ')} & ${uniq[uniq.length - 1]}`;
+    };
+
+    const attendNamesToStaySafe = [];
+    const targetsOfSaved = new Set();
+    const alreadyShortBunkedNames = [];
+
+    (simulation.subjectSimulations || []).forEach(sim => {
+      if (sim.missedTomorrow <= 0) return;
+      if (sim.projectedStats.status !== 'danger') return;
+
+      const reqPct = sim.component.requiredPercentage || 75;
+      const shortName = sim.subject ? sim.subject.name : sim.displayName;
+      const attendAllComp = {
+        ...sim.component,
+        attended: sim.currentStats.attended + sim.plannedTomorrow,
+        missed: sim.currentStats.missed,
+        conducted: sim.currentStats.held + sim.plannedTomorrow
+      };
+      const attendAllStats = calculateSubjectStats(attendAllComp, AppState.settings.cautionMargin);
+
+      if (attendAllStats.status !== 'danger') {
+        attendNamesToStaySafe.push(shortName);
+        targetsOfSaved.add(reqPct);
+      } else {
+        alreadyShortBunkedNames.push(shortName);
+      }
+    });
+
+    let msg = '';
+    let tone = 'is-tip';
+    if (attendNamesToStaySafe.length > 0) {
+      const targetPhrase = targetsOfSaved.size === 1
+        ? `${Array.from(targetsOfSaved)[0]}% target`
+        : 'target';
+      msg = `Tip: Attend ${joinNames(attendNamesToStaySafe)} to stay above ${targetPhrase}.`;
+      if (alreadyShortBunkedNames.length > 0) {
+        msg += ` Also consider ${joinNames(alreadyShortBunkedNames)} to recover.`;
+      }
+    } else if (alreadyShortBunkedNames.length > 0) {
+      msg = `Tip: Attend ${joinNames(alreadyShortBunkedNames)} tomorrow to recover toward target.`;
+    } else if (simulation.totalMissed === 0) {
+      if (maxSafeSlotIds.size === scheduledTomorrow.length) {
+        msg = 'Tip: You can safely take tomorrow off and stay above all targets.';
+      } else if (maxSafeSlotIds.size > 0) {
+        msg = `Tip: Attending all keeps you safe — or safely bunk up to ${maxSafeSlotIds.size} ${maxSafeSlotIds.size === 1 ? 'class' : 'classes'}.`;
+      } else {
+        msg = 'Tip: Attend all tomorrow classes to protect your attendance targets.';
+      }
+      tone = 'is-safe';
+    } else {
+      msg = 'Tip: Your current plan keeps every class above its target.';
+      tone = 'is-safe';
+    }
+
+    tipText.textContent = msg;
+    tipWrap.className = `planner-smart-tip ${tone}`;
+    tipWrap.hidden = false;
   }
 
   /**
-   * Render The Official Recommendation Callout Box
+   * Render The Unified Verdict, Quick Scenarios & Projected Progress Bar
    */
   function renderRecommendationBox(simulation, totalTomorrowClasses) {
     const box = document.getElementById('planner-recommendation-box');
     const badge = document.getElementById('planner-rec-badge');
     const headline = document.getElementById('planner-rec-headline');
-    const explanation = document.getElementById('planner-rec-explanation');
     const summaryClasses = document.getElementById('planner-rec-classes-summary');
     const existingAlert = document.getElementById('planner-rec-existing-alert');
     const existingText = document.getElementById('planner-rec-existing-text');
+    const projLabel = document.getElementById('planner-hero-proj-label');
+    const targetChip = document.getElementById('planner-rec-target-chip');
+    const barWrap = document.getElementById('planner-hero-bar-wrap');
+    const barFill = document.getElementById('planner-hero-bar-fill');
+    const barKnob = document.getElementById('planner-hero-bar-knob');
+    const targetTick = document.getElementById('planner-hero-target-tick');
+    const lblProj = document.getElementById('planner-hero-lbl-proj');
+    const lblTarget = document.getElementById('planner-hero-lbl-target');
 
     if (!box || !badge || !headline) return;
 
-    box.className = 'recommendation-box';
+    box.className = 'recommendation-box planner-hero-box';
+    const defaultTarget = Math.max(1, Math.min(100, Number(AppState.settings && AppState.settings.defaultTarget) || 75));
 
     if (totalTomorrowClasses === 0) {
       box.classList.add('rec-info');
-      badge.textContent = 'Free Day';
-      headline.textContent = 'No classes scheduled tomorrow.';
-      if (explanation) explanation.textContent = 'Enjoy your day off! There are no classes on your timetable for tomorrow.';
+      badge.textContent = 'FREE DAY';
+      headline.textContent = 'No classes scheduled tomorrow. Enjoy your day off!';
       if (summaryClasses) summaryClasses.textContent = '0 classes planned';
+      if (projLabel) projLabel.textContent = 'Free Tomorrow';
+      if (targetChip) targetChip.textContent = `Target ${defaultTarget}%`;
+      if (barWrap) barWrap.hidden = true;
       if (existingAlert) existingAlert.style.display = 'none';
       return;
+    }
+
+    const overallProjPct = computeScenarioOverallPct(simulation);
+    const clampedProj = Math.max(0, Math.min(100, overallProjPct));
+    const clampedTarget = Math.max(5, Math.min(95, defaultTarget));
+    const projText = `${overallProjPct.toFixed(1)}%`;
+
+    if (projLabel) projLabel.textContent = `${projText} Projected Attendance`;
+    if (barWrap) barWrap.hidden = false;
+    if (barFill) barFill.style.width = `${clampedProj.toFixed(1)}%`;
+    if (barKnob) barKnob.style.left = `${clampedProj.toFixed(1)}%`;
+    if (targetTick) targetTick.style.left = `${clampedTarget}%`;
+    if (lblProj) lblProj.textContent = projText;
+    if (lblTarget) lblTarget.textContent = `${defaultTarget}%`;
+
+    const placeBarLabel = (el, pct, align) => {
+      if (!el) return;
+      el.style.left = `${pct.toFixed(1)}%`;
+      if (el.classList) {
+        el.classList.remove('is-align-left', 'is-align-right');
+        if (align === 'left') el.classList.add('is-align-left');
+        else if (align === 'right') el.classList.add('is-align-right');
+      }
+    };
+
+    const centerOrEdgeAlign = (pct) => {
+      if (pct <= 8) return { pct: 0, align: 'left' };
+      if (pct >= 92) return { pct: 100, align: 'right' };
+      return { pct, align: 'center' };
+    };
+
+    if (Math.abs(clampedProj - clampedTarget) < 26) {
+      if (clampedProj <= clampedTarget) {
+        if (clampedProj < 22) {
+          placeBarLabel(lblProj, 0, 'left');
+          placeBarLabel(lblTarget, Math.min(76, Math.max(24, clampedTarget)), 'left');
+        } else if (clampedTarget > 82) {
+          placeBarLabel(lblProj, Math.min(76, Math.max(24, clampedProj)), 'right');
+          placeBarLabel(lblTarget, 100, 'right');
+        } else {
+          placeBarLabel(lblProj, Math.max(1, clampedProj - 1), 'right');
+          placeBarLabel(lblTarget, Math.min(99, clampedTarget + 1), 'left');
+        }
+      } else {
+        if (clampedTarget < 22) {
+          placeBarLabel(lblTarget, 0, 'left');
+          placeBarLabel(lblProj, Math.min(76, Math.max(24, clampedProj)), 'left');
+        } else if (clampedProj > 82) {
+          placeBarLabel(lblTarget, Math.min(76, Math.max(24, clampedTarget)), 'right');
+          placeBarLabel(lblProj, 100, 'right');
+        } else {
+          placeBarLabel(lblTarget, Math.max(1, clampedTarget - 1), 'right');
+          placeBarLabel(lblProj, Math.min(99, clampedProj + 1), 'left');
+        }
+      }
+    } else {
+      const p = centerOrEdgeAlign(clampedProj);
+      const t = centerOrEdgeAlign(clampedTarget);
+      placeBarLabel(lblProj, p.pct, p.align);
+      placeBarLabel(lblTarget, t.pct, t.align);
     }
 
     if (summaryClasses) {
@@ -3621,26 +4182,39 @@
 
     if (simulation.outcomeType === 'danger') {
       box.classList.add('rec-danger');
-      badge.textContent = 'Not Safe';
+      badge.textContent = 'NOT SAFE';
+      if (targetChip) targetChip.textContent = `Below ${defaultTarget}% Target`;
+      headline.textContent = simulation.totalMissed > 0
+        ? `Bunking ${simulation.totalMissed} ${simulation.totalMissed === 1 ? 'class' : 'classes'} keeps ${simulation.newlyBelowSubjects.length + simulation.alreadyBelowSubjects.length} ${(simulation.newlyBelowSubjects.length + simulation.alreadyBelowSubjects.length) === 1 ? 'subject' : 'subjects'} below target.`
+        : simulation.outcome;
     } else if (simulation.outcomeType === 'caution') {
       box.classList.add('rec-caution');
-      badge.textContent = 'Caution';
-    } else {
-      box.classList.add('rec-safe');
-      badge.textContent = 'Safe to Bunk';
-    }
-
-    headline.textContent = simulation.outcome;
-    if (explanation) explanation.textContent = simulation.explanation;
-
-    // Existing problem distinction
-    if (simulation.alreadyBelowSubjects.length > 0) {
-      if (existingAlert) {
-        existingAlert.style.display = 'block';
-        if (existingText) existingText.textContent = '';
+      badge.textContent = 'CAUTION';
+      if (targetChip) targetChip.textContent = `Near ${defaultTarget}% Target`;
+      if (simulation.totalMissed === 0) {
+        const belowCount = simulation.alreadyBelowSubjects.length;
+        headline.textContent = belowCount > 0
+          ? `Attending all ${totalTomorrowClasses} ${totalTomorrowClasses === 1 ? 'class' : 'classes'} still leaves ${belowCount} ${belowCount === 1 ? 'subject' : 'subjects'} below target.`
+          : `Attending all ${totalTomorrowClasses} ${totalTomorrowClasses === 1 ? 'class' : 'classes'} keeps you close to target — avoid missing classes.`;
+      } else {
+        headline.textContent = simulation.outcome;
       }
     } else {
-      if (existingAlert) existingAlert.style.display = 'none';
+      box.classList.add('rec-safe');
+      badge.textContent = 'SAFE';
+      if (targetChip) targetChip.textContent = `Above ${defaultTarget}% Target`;
+      headline.textContent = simulation.totalMissed > 0
+        ? `Bunking ${simulation.totalMissed} ${simulation.totalMissed === 1 ? 'class' : 'classes'} keeps all subjects above target.`
+        : `Attending all ${totalTomorrowClasses} ${totalTomorrowClasses === 1 ? 'class' : 'classes'} keeps every subject safe.`;
+    }
+
+    if (simulation.alreadyBelowSubjects.length > 0 && existingAlert) {
+      existingAlert.style.display = 'inline-flex';
+      if (existingText) {
+        existingText.textContent = `⚠️ ${simulation.alreadyBelowSubjects.length} already below target`;
+      }
+    } else if (existingAlert) {
+      existingAlert.style.display = 'none';
     }
   }
 
@@ -3747,75 +4321,50 @@
   /**
    * Render 3-Way Scenario Comparison
    */
-  function renderScenarioComparison(scheduledTomorrow) {
-    if (scheduledTomorrow.length === 0) {
-      const elA = document.getElementById('scen-attend-all-percent');
-      const elB = document.getElementById('scen-selected-percent');
-      const elC = document.getElementById('scen-bunk-all-percent');
+  function renderScenarioComparison(scheduledTomorrow, maxSafeSlotIdsArg) {
+    const elA = document.getElementById('scen-attend-all-percent');
+    const elB = document.getElementById('scen-selected-percent');
+    const elC = document.getElementById('scen-bunk-all-percent');
+    const subA = document.getElementById('scen-attend-all-sub');
+    const subB = document.getElementById('scen-selected-sub');
+    const subC = document.getElementById('scen-bunk-all-sub');
+    const btnA = document.getElementById('btn-planner-clear-all');
+    const btnB = document.getElementById('btn-planner-max-safe');
+    const btnC = document.getElementById('btn-planner-select-all');
+
+    if (!scheduledTomorrow || scheduledTomorrow.length === 0) {
       if (elA) elA.textContent = '--%';
       if (elB) elB.textContent = '--%';
       if (elC) elC.textContent = '--%';
+      if (subA) subA.textContent = '0 classes';
+      if (subB) subB.textContent = '0 classes';
+      if (subC) subC.textContent = '0 classes';
+      [btnA, btnB, btnC].forEach(b => { if (b && b.classList) b.classList.remove('is-active'); });
       return;
     }
 
-    // Scenario A: Attend All (Missed = 0)
-    const simAttendAll = simulateTomorrowAttendance(AppState.subjects, scheduledTomorrow, []);
-
-    // Scenario B: Selected Absences (Current)
-    const simSelected = simulateTomorrowAttendance(AppState.subjects, scheduledTomorrow, AppState.tomorrowSelectedMissIds);
-
-    // Scenario C: Miss All / Full Day Off
+    const maxSafeSlotIds = maxSafeSlotIdsArg || computeMaxSafeBunkSlotIds(AppState.subjects, scheduledTomorrow);
     const allSlotIds = scheduledTomorrow.map(s => s.id);
+    const simAttendAll = simulateTomorrowAttendance(AppState.subjects, scheduledTomorrow, []);
+    const simMaxSafe = simulateTomorrowAttendance(AppState.subjects, scheduledTomorrow, maxSafeSlotIds);
     const simBunkAll = simulateTomorrowAttendance(AppState.subjects, scheduledTomorrow, allSlotIds);
 
-    function getScenarioOverall(sim) {
-      let totalAtt = 0;
-      let totalHeld = 0;
-      const simulatedComponentIds = new Set(sim.subjectSimulations.map(s => s.componentId));
+    const pctAttendAll = computeScenarioOverallPct(simAttendAll);
+    const pctMaxSafe = computeScenarioOverallPct(simMaxSafe);
+    const pctBunkAll = computeScenarioOverallPct(simBunkAll);
 
-      const allComps = getAllComponents(AppState.subjects);
-      allComps.forEach(item => {
-        if (!simulatedComponentIds.has(item.component.id)) {
-          const stats = calculateSubjectStats(item.component);
-          totalAtt += stats.attended;
-          totalHeld += stats.held;
-        }
-      });
+    if (elA) elA.textContent = `${pctAttendAll.toFixed(pctAttendAll === 100 ? 0 : 1)}%`;
+    if (subA) subA.textContent = '0 missed';
+    if (elB) elB.textContent = `${pctMaxSafe.toFixed(1)}%`;
+    if (subB) subB.textContent = `${maxSafeSlotIds.size} ${maxSafeSlotIds.size === 1 ? 'class' : 'classes'}`;
+    if (elC) elC.textContent = `${pctBunkAll.toFixed(1)}%`;
+    if (subC) subC.textContent = `${scheduledTomorrow.length} missed`;
 
-      sim.subjectSimulations.forEach(s => {
-        totalAtt += s.projectedStats.attended;
-        totalHeld += s.projectedStats.held;
-      });
-
-      if (totalHeld === 0) return 0;
-      return (totalAtt / totalHeld) * 100;
-    }
-
-    const pctAttendAll = getScenarioOverall(simAttendAll);
-    const pctSelected = getScenarioOverall(simSelected);
-    const pctBunkAll = getScenarioOverall(simBunkAll);
-
-    // Update UI elements
-    const elA = document.getElementById('scen-attend-all-percent');
-    const subA = document.getElementById('scen-attend-all-sub');
-    const barA = document.getElementById('scen-attend-all-bar');
-    if (elA) elA.textContent = pctAttendAll.toFixed(1) + '%';
-    if (subA) subA.textContent = 'Attend all ' + scheduledTomorrow.length + ' classes';
-    if (barA) barA.style.width = Math.min(100, pctAttendAll) + '%';
-
-    const elB = document.getElementById('scen-selected-percent');
-    const subB = document.getElementById('scen-selected-sub');
-    const barB = document.getElementById('scen-selected-bar');
-    if (elB) elB.textContent = pctSelected.toFixed(1) + '%';
-    if (subB) subB.textContent = `${simSelected.totalMissed} missed, ${Math.max(0, scheduledTomorrow.length - simSelected.totalMissed)} attended`;
-    if (barB) barB.style.width = Math.min(100, pctSelected) + '%';
-
-    const elC = document.getElementById('scen-bunk-all-percent');
-    const subC = document.getElementById('scen-bunk-all-sub');
-    const barC = document.getElementById('scen-bunk-all-bar');
-    if (elC) elC.textContent = pctBunkAll.toFixed(1) + '%';
-    if (subC) subC.textContent = 'Miss all ' + scheduledTomorrow.length + ' classes';
-    if (barC) barC.style.width = Math.min(100, pctBunkAll) + '%';
+    const curMiss = AppState.tomorrowSelectedMissIds || new Set();
+    const setsEqual = (a, b) => a.size === b.size && Array.from(a).every(id => b.has(id));
+    if (btnA && btnA.classList) btnA.classList.toggle('is-active', curMiss.size === 0);
+    if (btnB && btnB.classList) btnB.classList.toggle('is-active', maxSafeSlotIds.size > 0 && curMiss.size > 0 && curMiss.size < allSlotIds.length && setsEqual(curMiss, maxSafeSlotIds));
+    if (btnC && btnC.classList) btnC.classList.toggle('is-active', curMiss.size === allSlotIds.length && allSlotIds.length > 0);
   }
 
   /* ==========================================================================
@@ -4689,12 +5238,14 @@
       });
 
       // Cell classes
+      const isOverriddenDay = holidayInfo.isWorkingDayOverridden && !holidayInfo.hasManualHoliday;
       const cellClasses = [
         'calendar-day-cell',
         isCurrentMonth ? '' : 'other-month',
         isToday ? 'is-today' : '',
         isSelected ? 'is-selected' : '',
-        isHoliday && showHolidays ? 'is-holiday' : ''
+        isHoliday && showHolidays ? 'is-holiday' : '',
+        isOverriddenDay && showHolidays ? 'is-working-day-override' : ''
       ].filter(Boolean).join(' ');
 
       // Desktop Badges stack (max 3 visible chips)
@@ -4702,11 +5253,18 @@
       let visibleCount = 0;
       const maxChips = 3;
 
-      // Render Holiday chip if present
+      // Render Holiday chip if present (or Working Day override chip if suppressed)
       if (isHoliday && showHolidays && holidayInfo.event) {
         chipsHtml += `
           <div class="cal-chip chip-holiday" title="${escapeHtml(holidayInfo.event.title)}">
             <span class="cal-chip-title">🎉 ${escapeHtml(holidayInfo.event.title)}</span>
+          </div>
+        `;
+        visibleCount++;
+      } else if (isOverriddenDay && showHolidays) {
+        chipsHtml += `
+          <div class="cal-chip chip-working-day" title="Working Day override (${escapeHtml(holidayInfo.suppressedAutoHolidays.map(h => h.title).join(', '))})">
+            <span class="cal-chip-title">Working Day</span>
           </div>
         `;
         visibleCount++;
@@ -4763,7 +5321,7 @@
         }
       });
 
-      const totalItems = (isHoliday && showHolidays ? 1 : 0) + filteredEvents.filter(e => e.category !== 'public_holiday' && e.category !== 'college_holiday').length + filteredSessions.length;
+      const totalItems = ((isHoliday || isOverriddenDay) && showHolidays ? 1 : 0) + filteredEvents.filter(e => e.category !== 'public_holiday' && e.category !== 'college_holiday').length + filteredSessions.length;
       if (totalItems > maxChips) {
         chipsHtml += `<div class="chip-overflow-more">+${totalItems - maxChips} more</div>`;
       }
@@ -4772,6 +5330,8 @@
       let dotsHtml = '';
       if (isHoliday && showHolidays) {
         dotsHtml += '<span class="cell-dot cell-dot-holiday" title="Holiday"></span>';
+      } else if (isOverriddenDay && showHolidays) {
+        dotsHtml += '<span class="cell-dot cell-dot-working-day" title="Working Day Override"></span>';
       }
       filteredEvents.forEach(e => {
         if (e.category !== 'public_holiday' && e.category !== 'college_holiday') {
@@ -4855,11 +5415,15 @@
       titleEl.textContent = formatDisplayDate(dateObj);
     }
 
+    const holidayDetails = getEffectiveHolidayDetails(dateKey);
+
     if (badgeEl) {
-      const holidayInfo = isDateHoliday(dateKey);
-      if (holidayInfo.isHoliday) {
-        badgeEl.textContent = `Holiday (${holidayInfo.event?.title || 'Off'})`;
+      if (holidayDetails.isHoliday) {
+        badgeEl.textContent = `Holiday (${holidayDetails.event?.title || 'Off'})`;
         badgeEl.className = 'badge badge-primary';
+      } else if (holidayDetails.isWorkingDayOverridden) {
+        badgeEl.textContent = 'Working Day (Override)';
+        badgeEl.className = 'badge badge-safe';
       } else if (dateKey === todayKey) {
         badgeEl.textContent = 'Today';
         badgeEl.className = 'badge badge-primary';
@@ -4890,7 +5454,8 @@
       return true;
     });
 
-    const totalCount = filteredEvents.length + filteredSessions.length;
+    const showOverrideCard = holidayDetails.isWorkingDayOverridden && AppState.calendarFilters.showHolidays;
+    const totalCount = filteredEvents.length + (showOverrideCard ? 1 : 0) + filteredSessions.length;
     if (countBadge) {
       countBadge.textContent = `${totalCount} item${totalCount === 1 ? '' : 's'}`;
     }
@@ -4905,9 +5470,35 @@
 
     let agendaHtml = '';
 
+    // Render Working Day override status card when automatic holidays are overridden for this date
+    if (showOverrideCard) {
+      const suppressedNames = holidayDetails.suppressedAutoHolidays.map(h => h.title).join(', ');
+      const manualConflictHtml = holidayDetails.hasManualHoliday
+        ? `<div class="holiday-conflict-note">Manual holiday "${escapeHtml(holidayDetails.manualHolidays[0].title)}" still applies on this date and was preserved.</div>`
+        : '';
+      agendaHtml += `
+        <div class="agenda-item-card is-working-day-override" data-override-date="${escapeHtml(dateKey)}">
+          <div class="agenda-item-left">
+            <div class="agenda-item-title-row">
+              <span class="badge badge-safe">Working Day Override</span>
+              <h4 class="agenda-item-title">${escapeHtml(suppressedNames)}</h4>
+            </div>
+            <div class="agenda-item-meta">
+              <span>Automatic holiday suppressed for ${escapeHtml(dateKey)} only. Regular classes are eligible.</span>
+            </div>
+            ${manualConflictHtml}
+          </div>
+          <div class="agenda-item-right">
+            <button type="button" class="btn btn-outline btn-sm agenda-btn-working-day" data-action="restore-auto-holiday" data-date="${escapeHtml(dateKey)}">Restore Holiday</button>
+          </div>
+        </div>
+      `;
+    }
+
     // Render Events first (Holidays, Exams)
     filteredEvents.forEach(evt => {
       const isHol = evt.category === 'public_holiday' || evt.category === 'college_holiday';
+      const isBuiltIn = Boolean(evt.isBuiltIn || evt.isAutoHoliday);
       const categoryLabels = {
         public_holiday: 'Public Holiday',
         college_holiday: 'College Holiday',
@@ -4915,23 +5506,35 @@
         academic_event: 'Academic Event',
         custom: 'Custom Note'
       };
-      const catLabel = categoryLabels[evt.category] || 'Event';
-      const badgeClass = isHol ? 'badge-primary' : 'badge-caution';
+      const catLabel = isBuiltIn
+        ? (Array.isArray(evt.scopes) && evt.scopes.includes('india_national') ? 'India National' : 'Tamil Nadu Holiday')
+        : (categoryLabels[evt.category] || 'Event');
+      const badgeClass = isHol ? (isBuiltIn ? 'badge-holiday' : 'badge-primary') : 'badge-caution';
+      const conflictNoteHtml = (isBuiltIn && holidayDetails.hasManualHoliday)
+        ? `<div class="holiday-conflict-note">Overlaps manual holiday "${escapeHtml(holidayDetails.manualHolidays[0].title)}". Working Day override only suppresses automatic holidays.</div>`
+        : '';
 
       agendaHtml += `
-        <div class="agenda-item-card" data-event-id="${escapeHtml(evt.id)}">
+        <div class="agenda-item-card ${isBuiltIn ? 'is-auto-holiday' : ''}" data-event-id="${escapeHtml(evt.id)}">
           <div class="agenda-item-left">
             <div class="agenda-item-title-row">
               <span class="badge ${badgeClass}">${escapeHtml(catLabel)}</span>
+              ${isBuiltIn ? '<span class="holiday-source-badge">Built-in 2027</span>' : ''}
               <h4 class="agenda-item-title">${escapeHtml(evt.title)}</h4>
             </div>
             <div class="agenda-item-meta">
               <span>📅 ${escapeHtml(evt.date)}${evt.endDate && evt.endDate !== evt.date ? ` to ${escapeHtml(evt.endDate)}` : ''}</span>
+              ${isBuiltIn && evt.source ? `<span>• ${escapeHtml(evt.source)}</span>` : ''}
               ${evt.notes ? `<span>• ${escapeHtml(evt.notes)}</span>` : ''}
             </div>
+            ${conflictNoteHtml}
           </div>
           <div class="agenda-item-right">
-            <button type="button" class="btn btn-outline btn-sm" data-action="edit-event" data-id="${escapeHtml(evt.id)}">Edit</button>
+            ${isBuiltIn ? `
+              <button type="button" class="btn btn-outline btn-sm agenda-btn-working-day" data-action="override-working-day" data-date="${escapeHtml(dateKey)}">Mark as Working Day</button>
+            ` : `
+              <button type="button" class="btn btn-outline btn-sm" data-action="edit-event" data-id="${escapeHtml(evt.id)}">Edit</button>
+            `}
           </div>
         </div>
       `;
@@ -5038,6 +5641,18 @@
       });
     });
 
+    listEl.querySelectorAll('[data-action="override-working-day"]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        setWorkingDayOverride(e.currentTarget.getAttribute('data-date'), true);
+      });
+    });
+
+    listEl.querySelectorAll('[data-action="restore-auto-holiday"]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        setWorkingDayOverride(e.currentTarget.getAttribute('data-date'), false);
+      });
+    });
+
     listEl.querySelectorAll('[data-action="mark-session-attended"]').forEach(btn => {
       btn.addEventListener('click', (e) => {
         const b = e.currentTarget;
@@ -5121,18 +5736,36 @@
       const colDate = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
       const colKey = formatDateKey(colDate);
       const isToday = colKey === todayKey;
-      const isHoliday = isDateHoliday(colKey).isHoliday;
+      const holidayInfo = isDateHoliday(colKey);
+      const isHoliday = holidayInfo.isHoliday;
+      const showHolidays = AppState.calendarFilters.showHolidays;
+      const showEvents = AppState.calendarFilters.showEvents;
+      const isOverriddenDay = holidayInfo.isWorkingDayOverridden && !holidayInfo.hasManualHoliday;
 
       const sessions = getDateSessions(colKey, weekNow, weekSchedulePlan);
-      const events = getDateAcademicEvents(colKey);
+      const events = getDateAcademicEvents(colKey).filter(e => {
+        const isHol = e.category === 'public_holiday' || e.category === 'college_holiday';
+        if (isHol && !showHolidays) return false;
+        if (!isHol && !showEvents) return false;
+        return true;
+      });
 
       let colContentHtml = '';
 
-      // Events
-      events.forEach(evt => {
+      if (isOverriddenDay && showHolidays) {
         colContentHtml += `
-          <div class="cal-chip chip-academic-event" style="margin-bottom: 0.35rem;">
-            <span>📝 ${escapeHtml(evt.title)}</span>
+          <div class="cal-chip chip-working-day" style="margin-bottom: 0.35rem;" title="Working Day Override">
+            <span>Working Day</span>
+          </div>
+        `;
+      }
+
+      // Events (use purple holiday chip for holidays)
+      events.forEach(evt => {
+        const isHol = evt.category === 'public_holiday' || evt.category === 'college_holiday';
+        colContentHtml += `
+          <div class="cal-chip ${isHol ? 'chip-holiday' : 'chip-academic-event'}" style="margin-bottom: 0.35rem;" title="${escapeHtml(evt.title)}">
+            <span>${isHol ? '🎉' : '📝'} ${escapeHtml(evt.title)}</span>
           </div>
         `;
       });
@@ -5190,7 +5823,7 @@
       }
 
       columnsHtml += `
-        <div class="cal-week-col ${isToday ? 'is-today' : ''}">
+        <div class="cal-week-col ${isToday ? 'is-today' : ''} ${isHoliday && showHolidays ? 'is-holiday' : ''}">
           <div class="cal-week-col-header">
             <div class="cal-week-day-name">${DAY_NAMES[colDate.getDay()].slice(0, 3)}</div>
             <div class="cal-week-day-num">${colDate.getDate()}</div>
@@ -5690,8 +6323,9 @@
       }
     });
 
+    const showTodayHolidayCard = todayHoliday.isHoliday && todayAttended === 0 && todayMissed === 0;
     const pastPendingCount = pendingData.pastPending.length;
-    const totalQueueClasses = pastPendingCount + todaySessions.length;
+    const totalQueueClasses = pastPendingCount + (showTodayHolidayCard ? 0 : todaySessions.length);
     const totalPendingCount = pastPendingCount + todayPendingCount;
     const totalUnmarkedCount = pastPendingCount + todayUnmarked;
 
@@ -5717,12 +6351,23 @@
       sessions: g.sessions
     }));
 
-    if (todaySessions.length > 0) {
+    if (showTodayHolidayCard && pastGroups.length > 0) {
+      displayGroups.push({
+        dateKey: todayKey,
+        isToday: true,
+        headingText: `${formatDisplayDate(todayObj)} (Today)`,
+        badgeText: todayHoliday.event ? todayHoliday.event.title : 'Holiday',
+        badgeClass: 'badge-holiday',
+        isHolidayCard: true,
+        holidayTitle: todayHoliday.event ? todayHoliday.event.title : 'Academic Holiday',
+        sessions: []
+      });
+    } else if (todaySessions.length > 0) {
       let todayBadgeText = `${todayPendingCount} Pending`;
       let todayBadgeClass = 'badge-caution';
       if (todayHoliday.isHoliday) {
         todayBadgeText = todayHoliday.event ? todayHoliday.event.title : 'Holiday';
-        todayBadgeClass = 'badge-primary';
+        todayBadgeClass = 'badge-holiday';
       } else if (todayPendingCount > 0) {
         todayBadgeText = `${todayPendingCount} Pending`;
         todayBadgeClass = 'badge-caution';
@@ -5785,7 +6430,9 @@
           <span class="badge ${group.badgeClass} quick-att-group-badge">${escapeHtml(group.badgeText)}</span>
         </div>
         <div class="quick-att-group-cards">
-          ${group.sessions.map(session => renderQuickAttendanceCardHtml(session, { dateKey: group.dateKey, todayKey, isQueueMode: true })).join('')}
+          ${group.isHolidayCard
+            ? `<div class="empty-state-today card" style="padding: 1.5rem 1rem;"><span class="empty-today-emoji">🎉</span><h4>${escapeHtml(group.holidayTitle || 'Academic Holiday')}</h4><p>Classes are suspended today. No attendance penalty applies.</p></div>`
+            : group.sessions.map(session => renderQuickAttendanceCardHtml(session, { dateKey: group.dateKey, todayKey, isQueueMode: true })).join('')}
         </div>
       </div>
     `).join('');
@@ -5896,22 +6543,55 @@
     const holidayTitle = (titleInput && titleInput.value.trim()) ? titleInput.value.trim() : 'Unexpected Holiday';
     const holidayNotes = notesInput ? notesInput.value.trim() : '';
 
-    // Add holiday event
-    const eventId = generateId();
-    AppState.academicEvents.push({
-      id: eventId,
-      title: holidayTitle,
-      category: 'college_holiday',
-      date: dateKey,
-      endDate: dateKey,
-      notes: holidayNotes || 'Unexpected holiday',
-      isHoliday: true,
-      holidayType: 'unexpected'
-    });
-
-    // Cancel all scheduled sessions for this date
+    // Capture scheduled sessions before adding the holiday event
     const daySessions = getDateSessions(dateKey);
+
+    // Reuse existing single-day unexpected holiday for this date to avoid duplicates
+    const existingUnexpected = (AppState.academicEvents || []).find(e =>
+      e &&
+      e.holidayType === 'unexpected' &&
+      e.category === 'college_holiday' &&
+      e.date === dateKey &&
+      (e.endDate || e.date) === dateKey
+    );
+
+    let eventId;
+    if (existingUnexpected) {
+      eventId = existingUnexpected.id;
+      existingUnexpected.title = holidayTitle;
+      existingUnexpected.notes = holidayNotes || 'Unexpected holiday';
+      existingUnexpected.isHoliday = true;
+    } else {
+      eventId = generateId();
+      AppState.academicEvents.push({
+        id: eventId,
+        title: holidayTitle,
+        category: 'college_holiday',
+        date: dateKey,
+        endDate: dateKey,
+        notes: holidayNotes || 'Unexpected holiday',
+        isHoliday: true,
+        holidayType: 'unexpected'
+      });
+    }
+
+    // Suspend only unrecorded scheduled sessions; strictly preserve recorded attendance
+    // and individually cancelled sessions.
+    let cancelledCount = 0;
+    let preservedRecordedCount = 0;
+
     daySessions.forEach(s => {
+      const existingRec = AppState.calendarSessions[s.sessionKey] || null;
+      const effectiveStatus = existingRec && existingRec.status ? existingRec.status : s.status;
+
+      if (effectiveStatus === 'attended' || effectiveStatus === 'missed') {
+        preservedRecordedCount++;
+        return;
+      }
+      if (effectiveStatus === 'cancelled') {
+        return;
+      }
+
       setSessionAttendance(
         s.sessionKey,
         dateKey,
@@ -5919,50 +6599,95 @@
         s.subjectId,
         s.componentId,
         'cancelled',
-        `Holiday: ${holidayTitle}`
+        `Holiday: ${holidayTitle}`,
+        {
+          silent: true,
+          skipUndo: true,
+          preserveRecorded: true,
+          cancelledByHolidayEventId: eventId
+        }
       );
+      cancelledCount++;
     });
 
     reconcileDailySessions();
     saveStateToStorage();
     closeModal(document.getElementById('modal-edit-calendar-day'));
     renderApp();
-    showToast(`Marked ${holidayTitle} on ${dateKey}. Classes suspended.`, 'caution');
+
+    if (preservedRecordedCount > 0) {
+      showToast(
+        `Marked ${holidayTitle} on ${dateKey}. ${cancelledCount} unrecorded ${cancelledCount === 1 ? 'class' : 'classes'} suspended; ${preservedRecordedCount} recorded ${preservedRecordedCount === 1 ? 'class' : 'classes'} preserved.`,
+        'caution'
+      );
+    } else {
+      showToast(`Marked ${holidayTitle} on ${dateKey}. Classes suspended.`, 'caution');
+    }
   }
 
   function handleRestoreNormalDay() {
     const dateKey = AppState.calendarSelectedDate;
     if (!dateKey) return;
 
-    // Remove any unexpected holiday events for this date
-    AppState.academicEvents = AppState.academicEvents.filter(e => {
-      if (e.date === dateKey && (e.holidayType === 'unexpected' || e.category === 'college_holiday')) {
-        return false;
+    // Remove ONLY single-day unexpected holiday entries targeting this exact date.
+    // Never remove public holidays, manual college holidays, or multi-day ranges spanning this date.
+    const removedEventIds = new Set();
+    const removedHolidayTitles = new Set();
+    const nextEvents = [];
+
+    (AppState.academicEvents || []).forEach(e => {
+      if (!e) return;
+      const start = e.date;
+      const end = e.endDate || e.date;
+      const isSingleDayUnexpected =
+        e.holidayType === 'unexpected' &&
+        e.category === 'college_holiday' &&
+        start === dateKey &&
+        end === dateKey;
+
+      if (isSingleDayUnexpected) {
+        if (e.id) removedEventIds.add(e.id);
+        if (e.title) removedHolidayTitles.add(`Holiday: ${e.title}`);
+      } else {
+        nextEvents.push(e);
       }
-      return true;
     });
 
-    // Restore sessions that were cancelled back to not_recorded
-    const daySessions = getDateSessions(dateKey);
-    daySessions.forEach(s => {
-      if (s.status === 'cancelled' || s.status === 'holiday') {
-        setSessionAttendance(
-          s.sessionKey,
-          dateKey,
-          s.slotId,
-          s.subjectId,
-          s.componentId,
-          'not_recorded',
-          'Restored timetable'
-        );
-      }
-    });
+    const removedCount = (AppState.academicEvents || []).length - nextEvents.length;
+    AppState.academicEvents = nextEvents;
+
+    // Restore ONLY sessions cancelled by the removed unexpected-holiday operation(s).
+    // Preserve recorded attendance (attended/missed) and individually cancelled sessions.
+    const restoredSessionCount = restoreSessionsCancelledByHolidayEvents(
+      removedEventIds,
+      removedHolidayTitles,
+      { dateKey }
+    );
+
+    const remainingHoliday = isDateHoliday(dateKey);
 
     reconcileDailySessions();
     saveStateToStorage();
     closeModal(document.getElementById('modal-edit-calendar-day'));
     renderApp();
-    showToast(`Restored normal timetable for ${dateKey}.`, 'safe');
+
+    if (removedCount === 0 && restoredSessionCount === 0) {
+      if (remainingHoliday.isHoliday) {
+        showToast(
+          `No unexpected holiday to remove on ${dateKey}. "${remainingHoliday.event?.title || 'Holiday'}" remains active.`,
+          'info'
+        );
+      } else {
+        showToast(`No unexpected holiday found to restore on ${dateKey}.`, 'info');
+      }
+    } else if (remainingHoliday.isHoliday) {
+      showToast(
+        `Removed unexpected holiday on ${dateKey}. "${remainingHoliday.event?.title || 'Holiday'}" still applies.`,
+        'info'
+      );
+    } else {
+      showToast(`Restored normal timetable for ${dateKey}.`, 'safe');
+    }
   }
 
   /* ==========================================================================
@@ -8222,6 +8947,8 @@
     AppState.quickAttendanceDate = '';
     AppState.quickAttendanceViewMode = 'queue';
     AppState.lastQuickUndoAction = null;
+    AppState.holidayPrefs = { ...DEFAULT_HOLIDAY_PREFS };
+    AppState.holidayWorkingDayOverrides = new Set();
 
     applyTheme(AppState.settings.theme);
     applySidebarState(AppState.sidebarState, { persist: false });
@@ -8248,7 +8975,9 @@
       history: AppState.history,
       recordedDates: AppState.recordedDates,
       setupCompleted: AppState.isSetupCompleted,
-      sidebarState: AppState.sidebarState
+      sidebarState: AppState.sidebarState,
+      holidayPrefs: getNormalizedHolidayPrefs(),
+      holidayWorkingDayOverrides: Array.from(AppState.holidayWorkingDayOverrides || [])
     };
 
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -8308,6 +9037,19 @@
         }
         if (Array.isArray(parsed.recordedDates)) {
           AppState.recordedDates = parsed.recordedDates;
+        }
+        if (parsed.holidayPrefs && typeof parsed.holidayPrefs === 'object' && !Array.isArray(parsed.holidayPrefs)) {
+          AppState.holidayPrefs = {
+            includeIndiaNational: typeof parsed.holidayPrefs.includeIndiaNational === 'boolean' ? parsed.holidayPrefs.includeIndiaNational : true,
+            includeTamilNadu: typeof parsed.holidayPrefs.includeTamilNadu === 'boolean' ? parsed.holidayPrefs.includeTamilNadu : true
+          };
+          saveHolidayPrefs();
+        }
+        if (Array.isArray(parsed.holidayWorkingDayOverrides)) {
+          AppState.holidayWorkingDayOverrides = new Set(
+            parsed.holidayWorkingDayOverrides.filter(d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
+          );
+          saveHolidayWorkingDayOverrides();
         }
         if (parsed.setupCompleted !== undefined) {
           AppState.isSetupCompleted = !!parsed.setupCompleted;
@@ -8920,6 +9662,43 @@
     if (themeSelect) themeSelect.value = AppState.settings.theme;
 
     renderClassReminderSettings();
+    renderHolidaySettings();
+  }
+
+  function renderHolidaySettings() {
+    const toggleNat = document.getElementById('setting-holiday-india-national');
+    const toggleTn = document.getElementById('setting-holiday-tamil-nadu');
+    const badge = document.getElementById('holiday-settings-badge');
+    const summary = document.getElementById('holiday-settings-summary');
+    const prefs = getNormalizedHolidayPrefs();
+
+    if (toggleNat) toggleNat.checked = prefs.includeIndiaNational;
+    if (toggleTn) toggleTn.checked = prefs.includeTamilNadu;
+
+    const activeList = getEnabledBuiltInHolidays();
+    const overrideCount = AppState.holidayWorkingDayOverrides instanceof Set
+      ? AppState.holidayWorkingDayOverrides.size
+      : 0;
+
+    if (badge) {
+      if (prefs.includeIndiaNational && prefs.includeTamilNadu) {
+        badge.textContent = '2027 Active';
+        badge.className = 'badge badge-holiday';
+      } else if (prefs.includeIndiaNational || prefs.includeTamilNadu) {
+        badge.textContent = 'Partial';
+        badge.className = 'badge badge-primary';
+      } else {
+        badge.textContent = 'Off';
+        badge.className = 'badge badge-subtle';
+      }
+    }
+
+    if (summary) {
+      const overrideNote = overrideCount > 0
+        ? ` ${overrideCount} Working Day ${overrideCount === 1 ? 'override' : 'overrides'} active.`
+        : '';
+      summary.innerHTML = `${activeList.length} automatic 2027 ${activeList.length === 1 ? 'holiday' : 'holidays'} enabled.${escapeHtml(overrideNote)} College-specific working days can be restored on any holiday date using <strong>Mark as Working Day</strong> in the Academic Calendar.`;
+    }
   }
 
   /* ==========================================================================
@@ -10288,6 +11067,7 @@
 
     // Tomorrow Planner Toggles
     const btnSelectAllTomorrow = document.getElementById('btn-planner-select-all');
+    const btnMaxSafeTomorrow = document.getElementById('btn-planner-max-safe');
     const btnClearTomorrow = document.getElementById('btn-planner-clear-all');
 
     if (btnSelectAllTomorrow) {
@@ -10295,6 +11075,15 @@
         const tomorrow = getTomorrowDate();
         const tomorrowSlots = getTomorrowScheduledClasses(tomorrow);
         AppState.tomorrowSelectedMissIds = new Set(tomorrowSlots.map(s => s.id));
+        renderTomorrowPlanner();
+      });
+    }
+
+    if (btnMaxSafeTomorrow) {
+      btnMaxSafeTomorrow.addEventListener('click', () => {
+        const tomorrow = getTomorrowDate();
+        const tomorrowSlots = getTomorrowScheduledClasses(tomorrow);
+        AppState.tomorrowSelectedMissIds = computeMaxSafeBunkSlotIds(AppState.subjects, tomorrowSlots);
         renderTomorrowPlanner();
       });
     }
@@ -10459,6 +11248,20 @@
     if (btnExportIcs) {
       btnExportIcs.addEventListener('click', () => {
         exportTimetableAsIcs();
+      });
+    }
+
+    const holidayNatToggle = document.getElementById('setting-holiday-india-national');
+    if (holidayNatToggle) {
+      holidayNatToggle.addEventListener('change', (e) => {
+        toggleHolidayPreference('includeIndiaNational', e.target.checked);
+      });
+    }
+
+    const holidayTnToggle = document.getElementById('setting-holiday-tamil-nadu');
+    if (holidayTnToggle) {
+      holidayTnToggle.addEventListener('change', (e) => {
+        toggleHolidayPreference('includeTamilNadu', e.target.checked);
       });
     }
 
@@ -11229,6 +12032,12 @@
     getTomorrowScheduledClasses,
     getTomorrowDate,
     isDateHoliday,
+    getEffectiveHolidayDetails,
+    getEnabledBuiltInHolidays,
+    isDateWorkingDayOverride,
+    setWorkingDayOverride,
+    toggleHolidayPreference,
+    renderHolidaySettings,
     setSessionAttendance,
     saveAcademicEvent,
     deleteAcademicEvent,
