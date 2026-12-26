@@ -12117,3 +12117,19 @@
     handleCompleteSetupFromDashboard,
     calculateEndTime,
     autoCalculateSetupSlotEndTime,
+    parseTimeToMinutes,
+    calculateDaySlotPositions,
+    renderSimulationBreakdown,
+    createSubjectCardHtml,
+    SIDEBAR_STATES,
+    applySidebarState,
+    toggleSidebarState,
+    cycleSidebarState: toggleSidebarState,
+    openMobileSidebar,
+    closeMobileSidebar,
+    toggleMobileSidebar,
+    registerServiceWorker,
+    AppState
+  };
+
+})();
