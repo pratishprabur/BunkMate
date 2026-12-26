@@ -2701,23 +2701,30 @@
             `;
           }
 
+          const renderTitleTail = (text, dotHtml, cls, tag = 'span') => {
+            const safeText = String(text || '');
+            if (!dotHtml) return `<${tag} class="${cls}">${escapeHtml(safeText)}</${tag}>`;
+            const parts = safeText.match(/^(.*\s)(\S+)$/);
+            if (parts) {
+              return `<${tag} class="${cls}">${escapeHtml(parts[1])}<span class="att-title-tail">${escapeHtml(parts[2])}${dotHtml}</span></${tag}>`;
+            }
+            return `<${tag} class="${cls} att-title-tail">${escapeHtml(safeText)}${dotHtml}</${tag}>`;
+          };
+
           return `
             <div class="today-class-item att-card-modern ${cardStateClass}">
               <div class="today-class-left">
                 <div class="today-class-meta">
-                  <div class="today-class-header-row">
-                    <div class="att-title-with-dot">
-                      <span class="today-class-name">${escapeHtml(subName)}</span>
-                      ${statusDotHtml}
-                    </div>
-                    <div class="att-header-pills">
-                      <span class="badge ${compType === 'Lab' ? 'badge-safe' : 'badge-primary'} today-comp-badge att-type-pill">${escapeHtml(compType)}</span>
+                  <div class="today-class-header-row att-header-grid">
+                    <div class="att-title-with-dot">${renderTitleTail(subName, statusDotHtml, 'today-class-name', 'span')}</div>
+                    <span class="badge ${compType === 'Lab' ? 'badge-safe' : 'badge-primary'} today-comp-badge att-type-pill">${escapeHtml(compType)}</span>
+                    <div class="att-header-slot-end">
                       ${undoBtnHtml}
                       ${headerStatusHtml}
                     </div>
                   </div>
                   <div class="today-class-details">
-                    <div class="today-class-sub today-class-sub-primary">
+                    <div class="today-class-sub today-class-sub-primary att-time-row">
                       <span class="today-time-badge att-time-inline">${clockSvg}<span>${escapeHtml(slot.startTime)} - ${escapeHtml(slot.endTime)}</span></span>
                       ${isUpcoming && String(slot.label || slot.venue || slot.room || '').trim() ? `<span class="att-venue-inline"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span>${escapeHtml(String(slot.label || slot.venue || slot.room || '').trim())}</span></span>` : ''}
                     </div>
@@ -6091,24 +6098,33 @@
       `;
     }
 
+    const titleInnerHtml = (() => {
+      const safeText = String(subName || '');
+      if (!statusDotHtml) return `<h3 class="quick-att-subject">${escapeHtml(safeText)}</h3>`;
+      const parts = safeText.match(/^(.*\s)(\S+)$/);
+      if (parts) {
+        return `<h3 class="quick-att-subject">${escapeHtml(parts[1])}<span class="att-title-tail">${escapeHtml(parts[2])}${statusDotHtml}</span></h3>`;
+      }
+      return `<h3 class="quick-att-subject att-title-tail">${escapeHtml(safeText)}${statusDotHtml}</h3>`;
+    })();
+
     return `
       <div class="quick-att-class-card att-card-modern ${cardStateClass}" data-session-key="${escapeHtml(session.sessionKey)}" data-date="${escapeHtml(dateKey)}">
         <div class="quick-att-card-main">
-          <div class="quick-att-title-row">
-            <div class="att-title-with-dot">
-              <h3 class="quick-att-subject">${escapeHtml(subName)}</h3>
-              ${statusDotHtml}
-            </div>
-            <div class="att-header-pills">
-              <span class="badge ${compType === 'Lab' ? 'badge-safe' : 'badge-primary'} quick-att-type att-type-pill">${escapeHtml(compType)}</span>
+          <div class="quick-att-title-row att-header-grid">
+            <div class="att-title-with-dot">${titleInnerHtml}</div>
+            <span class="badge ${compType === 'Lab' ? 'badge-safe' : 'badge-primary'} quick-att-type att-type-pill">${escapeHtml(compType)}</span>
+            <div class="att-header-slot-end">
               ${undoBtnHtml}
               ${headerStatusHtml}
             </div>
           </div>
-          <div class="quick-att-schedule-row">
+          <div class="quick-att-schedule-row att-time-row">
             <span class="att-time-inline quick-att-time">${clockSvg}<span>${escapeHtml(timeStr)}</span></span>
-            ${isUpcoming && String(session.label || session.venue || session.room || '').trim() ? `<span class="att-venue-inline"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span>${escapeHtml(String(session.label || session.venue || session.room || '').trim())}</span></span>` : ''}
-            <span class="badge ${dateKey === todayKey ? 'badge-primary' : 'badge-subtle'} quick-att-day-chip">${escapeHtml(shortDayDate)}</span>
+            <span class="att-schedule-right">
+              ${isUpcoming && String(session.label || session.venue || session.room || '').trim() ? `<span class="att-venue-inline"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span>${escapeHtml(String(session.label || session.venue || session.room || '').trim())}</span></span>` : ''}
+              <span class="badge ${dateKey === todayKey ? 'badge-primary' : 'badge-subtle'} quick-att-day-chip">${escapeHtml(shortDayDate)}</span>
+            </span>
           </div>
         </div>
         ${actionsHtml ? `<div class="quick-att-card-actions">${actionsHtml}</div>` : ''}
@@ -12101,19 +12117,3 @@
     handleCompleteSetupFromDashboard,
     calculateEndTime,
     autoCalculateSetupSlotEndTime,
-    parseTimeToMinutes,
-    calculateDaySlotPositions,
-    renderSimulationBreakdown,
-    createSubjectCardHtml,
-    SIDEBAR_STATES,
-    applySidebarState,
-    toggleSidebarState,
-    cycleSidebarState: toggleSidebarState,
-    openMobileSidebar,
-    closeMobileSidebar,
-    toggleMobileSidebar,
-    registerServiceWorker,
-    AppState
-  };
-
-})();
