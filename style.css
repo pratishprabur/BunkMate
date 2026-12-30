@@ -10032,14 +10032,18 @@ dialog.modal:not([open]) {
 
 .att-title-with-dot {
   grid-column: 1;
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   min-width: 0;
   line-height: 1.28;
 }
 
 .att-card-modern .today-class-name,
 .att-card-modern .quick-att-subject {
-  display: inline;
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 1.05rem;
   font-weight: 700;
   color: var(--text-primary);
@@ -10054,13 +10058,11 @@ dialog.modal:not([open]) {
 }
 
 .att-status-dot {
-  display: inline-block;
-  vertical-align: middle;
+  display: block;
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  margin-left: 0.36rem;
-  transform: translateY(-1px);
+  margin: 0;
   flex-shrink: 0;
 }
 
