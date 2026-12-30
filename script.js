@@ -2701,22 +2701,12 @@
             `;
           }
 
-          const renderTitleTail = (text, dotHtml, cls, tag = 'span') => {
-            const safeText = String(text || '');
-            if (!dotHtml) return `<${tag} class="${cls}">${escapeHtml(safeText)}</${tag}>`;
-            const parts = safeText.match(/^(.*\s)(\S+)$/);
-            if (parts) {
-              return `<${tag} class="${cls}">${escapeHtml(parts[1])}<span class="att-title-tail">${escapeHtml(parts[2])}${dotHtml}</span></${tag}>`;
-            }
-            return `<${tag} class="${cls} att-title-tail">${escapeHtml(safeText)}${dotHtml}</${tag}>`;
-          };
-
           return `
             <div class="today-class-item att-card-modern ${cardStateClass}">
               <div class="today-class-left">
                 <div class="today-class-meta">
                   <div class="today-class-header-row att-header-grid">
-                    <div class="att-title-with-dot">${renderTitleTail(subName, statusDotHtml, 'today-class-name', 'span')}</div>
+                    <div class="att-title-with-dot">${statusDotHtml}<span class="today-class-name">${escapeHtml(subName)}</span></div>
                     <span class="badge ${compType === 'Lab' ? 'badge-safe' : 'badge-primary'} today-comp-badge att-type-pill">${escapeHtml(compType)}</span>
                     <div class="att-header-slot-end">
                       ${undoBtnHtml}
@@ -6098,21 +6088,11 @@
       `;
     }
 
-    const titleInnerHtml = (() => {
-      const safeText = String(subName || '');
-      if (!statusDotHtml) return `<h3 class="quick-att-subject">${escapeHtml(safeText)}</h3>`;
-      const parts = safeText.match(/^(.*\s)(\S+)$/);
-      if (parts) {
-        return `<h3 class="quick-att-subject">${escapeHtml(parts[1])}<span class="att-title-tail">${escapeHtml(parts[2])}${statusDotHtml}</span></h3>`;
-      }
-      return `<h3 class="quick-att-subject att-title-tail">${escapeHtml(safeText)}${statusDotHtml}</h3>`;
-    })();
-
     return `
       <div class="quick-att-class-card att-card-modern ${cardStateClass}" data-session-key="${escapeHtml(session.sessionKey)}" data-date="${escapeHtml(dateKey)}">
         <div class="quick-att-card-main">
           <div class="quick-att-title-row att-header-grid">
-            <div class="att-title-with-dot">${titleInnerHtml}</div>
+            <div class="att-title-with-dot">${statusDotHtml}<h3 class="quick-att-subject">${escapeHtml(subName)}</h3></div>
             <span class="badge ${compType === 'Lab' ? 'badge-safe' : 'badge-primary'} quick-att-type att-type-pill">${escapeHtml(compType)}</span>
             <div class="att-header-slot-end">
               ${undoBtnHtml}
